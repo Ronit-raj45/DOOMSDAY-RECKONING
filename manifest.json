@@ -1,0 +1,17 @@
+{
+  "name": "Doomsday: Reckoning",
+  "short_name": "Doomsday",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07120c",
+  "theme_color": "#07120c",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%2307120c'/%3E%3Cpath d='M256 48 C136 48 80 152 80 280 L112 448 L400 448 L432 280 C432 152 376 48 256 48 Z' fill='%23104f2c' stroke='%2322c55e' stroke-width='16'/%3E%3Cpath d='M256 112 C184 112 144 176 144 264 C144 360 192 424 256 440 C320 424 368 360 368 264 C368 176 328 112 256 112 Z' fill='%23b8c2cc' stroke='%23334155' stroke-width='16'/%3E%3Cpath d='M176 232 L240 248 L184 272 Z M336 232 L272 248 L328 272 Z' fill='%2300ff88'/%3E%3Crect x='200' y='328' width='112' height='56' rx='16' fill='%231e293b'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
