@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DOOMSDAY: RECKONING — Shadow Fight 2.5D Edition</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307120c'/%3E%3Cpath d='M32 6 C17 6 10 19 10 35 L14 56 L50 56 L54 35 C54 19 47 6 32 6 Z' fill='%23104f2c' stroke='%2322c55e' stroke-width='2'/%3E%3Cpath d='M32 14 C23 14 18 22 18 33 C18 45 24 53 32 55 C40 53 46 45 46 33 C46 22 41 14 32 14 Z' fill='%23b8c2cc' stroke='%23334155' stroke-width='2'/%3E%3Cpath d='M22 29 L30 31 L23 34 Z M42 29 L34 31 L41 34 Z' fill='%2300ff88'/%3E%3Crect x='25' y='41' width='14' height='7' rx='2' fill='%231e293b'/%3E%3Cline x1='28' y1='41' x2='28' y2='48' stroke='%2394a3b8' stroke-width='1.5'/%3E%3Cline x1='32' y1='41' x2='32' y2='48' stroke='%2394a3b8' stroke-width='1.5'/%3E%3Cline x1='36' y1='41' x2='36' y2='48' stroke='%2394a3b8' stroke-width='1.5'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#07120c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -150,6 +155,7 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
+        <button id="installAppBtn" onclick="installPWA()" class="hidden btn-sf px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-orbitron font-black text-xs shadow-[0_0_18px_rgba(16,185,129,0.55)]">📲 INSTALL</button>
         <button onclick="openSettings()" class="btn-sf px-3.5 py-2 rounded-xl glass font-orbitron text-xs text-slate-200 hover:border-amber-400">⚙️ SETTINGS</button>
         <button id="btnSoundTop" onclick="toggleSoundUI()" class="btn-sf px-3.5 py-2 rounded-xl glass font-orbitron text-xs text-emerald-300 hover:border-emerald-400">🔊 AUDIO ON</button>
       </div>
@@ -3624,6 +3630,38 @@
       setQuality(saveData.quality, true);
       requestAnimationFrame(mainLoop);
     };
+    // --- PWA SERVICE WORKER & FULLSCREEN INSTALL BUTTON ---
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('installAppBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    async function installPWA() {
+      if (!deferredInstallPrompt) {
+        showToast('OPEN BROWSER MENU ➔ ADD TO HOME SCREEN');
+        return;
+      }
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        const btn = document.getElementById('installAppBtn');
+        if (btn) btn.classList.add('hidden');
+        showToast('DOOMSDAY: RECKONING INSTALLED!');
+      }
+      deferredInstallPrompt = null;
+    }
+
+    window.addEventListener('appinstalled', () => {
+      const btn = document.getElementById('installAppBtn');
+      if (btn) btn.classList.add('hidden');
+    });
   </script>
 </body>
 </html>
