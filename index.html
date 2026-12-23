@@ -1,0 +1,3629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DOOMSDAY: RECKONING — Shadow Fight 2.5D Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Orbitron:wght@600;800;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #04060c; color: #f8fafc;
+      font-family: 'Inter', sans-serif; touch-action: none;
+    }
+    .font-cinzel { font-family: 'Cinzel', serif; }
+    .font-orbitron { font-family: 'Orbitron', sans-serif; }
+
+    #gameCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
+    }
+
+    .glass {
+      background: rgba(8, 12, 22, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .btn-sf {
+      position: relative; overflow: hidden;
+      transition: transform 0.14s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      cursor: pointer;
+    }
+    .btn-sf:hover { transform: translateY(-2px); }
+    .btn-sf:active { transform: scale(0.95); }
+
+    @keyframes bannerSlam {
+      0% { transform: scale(2.1); opacity: 0; }
+      65% { transform: scale(0.96); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-banner { animation: bannerSlam 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes rankSlam {
+      0% { transform: scale(3.2) rotate(-18deg); opacity: 0; }
+      70% { transform: scale(0.92) rotate(4deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .animate-rank { animation: rankSlam 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    .letterbox-bar {
+      position: fixed; left: 0; right: 0; height: 9vh; background: #000; z-index: 41; pointer-events: none;
+    }
+
+    @keyframes meterPulse {
+      0%, 100% { box-shadow: 0 0 12px rgba(251, 191, 36, 0.55); }
+      50% { box-shadow: 0 0 26px rgba(251, 191, 36, 0.95); }
+    }
+    .meter-full { animation: meterPulse 1s infinite; }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Shadow Fight 2 Style Mobile Controls (Fixed z-index: 40 & Portrait/Landscape Responsive) */
+    #joystickZone {
+      position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom));
+      width: 156px; height: 156px; z-index: 40;
+      touch-action: none; pointer-events: auto;
+    }
+    #joystickBase {
+      position: absolute; left: 18px; top: 18px; width: 120px; height: 120px;
+      border-radius: 50%; background: radial-gradient(circle, rgba(15, 23, 42, 0.35), rgba(2, 6, 23, 0.72));
+      border: 2.5px solid rgba(148, 163, 184, 0.55);
+      box-shadow: 0 0 22px rgba(0, 0, 0, 0.7), inset 0 0 18px rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(6px);
+    }
+    #joystickKnob {
+      position: absolute; left: 50%; top: 50%; width: 48px; height: 48px;
+      margin-left: -24px; margin-top: -24px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #6ee7b7, #059669);
+      border: 2.5px solid #d1fae5; box-shadow: 0 0 18px rgba(16, 185, 129, 0.8);
+      transition: transform 0.03s linear;
+    }
+    #sf2ActionPad {
+      position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+      width: 196px; height: 174px; z-index: 40;
+      touch-action: none; pointer-events: none;
+    }
+    .arcade-btn {
+      border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-family: 'Orbitron', sans-serif; font-weight: 900; color: #fff;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.75), inset 0 2px 6px rgba(255, 255, 255, 0.28);
+      touch-action: none; pointer-events: auto; user-select: none;
+      transition: transform 0.06s ease, filter 0.08s ease;
+    }
+    .arcade-btn.pressed, .arcade-btn:active { transform: scale(0.88); filter: brightness(1.25); }
+    @media (max-width: 480px) and (orientation: portrait) {
+      #joystickZone { transform: scale(0.9); transform-origin: bottom left; }
+      #sf2ActionPad { transform: scale(0.9); transform-origin: bottom right; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Main 2.5D Shadow Fight Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- ==================== 1. 10-SECOND CINEMATIC INTRO & LOADING ==================== -->
+  <div id="introOverlay" class="fixed inset-0 z-50 flex flex-col justify-between p-6 sm:p-10 bg-gradient-to-b from-black/75 via-transparent to-black/90">
+    <div class="flex justify-between items-center">
+      <div class="font-orbitron text-[10px] sm:text-xs tracking-[0.35em] text-emerald-400">MULTIVERSE ENGINE • 2.5D EDITION</div>
+      <button onclick="skipIntro()" class="btn-sf px-4 py-1.5 rounded-lg glass font-orbitron text-xs text-slate-200 hover:border-emerald-400">SKIP ⏭</button>
+    </div>
+
+    <div class="text-center my-auto pointer-events-none">
+      <div id="introSubtitle" class="font-orbitron text-xs sm:text-sm tracking-[0.45em] text-emerald-400 mb-2 opacity-90">REALITY COLLAPSES</div>
+      <h1 class="font-cinzel text-4xl sm:text-7xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-white via-emerald-200 to-emerald-600 drop-shadow-[0_6px_28px_rgba(16,185,129,0.55)]">
+        DOOMSDAY
+      </h1>
+      <div class="font-orbitron text-sm sm:text-xl tracking-[0.5em] text-amber-400 font-bold mt-1">RECKONING</div>
+    </div>
+
+    <div class="w-full max-w-md mx-auto">
+      <div class="flex justify-between text-[10px] font-orbitron text-slate-300 mb-1.5">
+        <span id="introLoadTxt">FORGING LATVERIAN STEEL...</span>
+        <span id="introPct">0%</span>
+      </div>
+      <div class="h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-white/15">
+        <div id="introBar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-300 to-amber-400 transition-all duration-150" style="width: 0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. LIVE 2.5D MAIN MENU ==================== -->
+  <div id="mainMenu" class="fixed inset-0 z-30 hidden flex-col justify-between p-4 sm:p-8 overflow-y-auto no-scrollbar">
+    <!-- Top Bar -->
+    <div class="flex flex-wrap justify-between items-center gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="font-orbitron text-[10px] tracking-[0.3em] text-emerald-400">AUTO-SAVE ACTIVE</span>
+        </div>
+        <h1 class="font-cinzel text-2xl sm:text-4xl font-black tracking-wider text-white leading-tight">
+          DOOMSDAY <span class="text-emerald-400">RECKONING</span>
+        </h1>
+        <div class="font-orbitron text-[10px] sm:text-xs tracking-[0.28em] text-amber-400 font-bold mt-0.5 drop-shadow-[0_0_10px_rgba(251,191,36,0.45)]">
+          ALL HAIL GOD EMPEROR DOOM
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openSettings()" class="btn-sf px-3.5 py-2 rounded-xl glass font-orbitron text-xs text-slate-200 hover:border-amber-400">⚙️ SETTINGS</button>
+        <button id="btnSoundTop" onclick="toggleSoundUI()" class="btn-sf px-3.5 py-2 rounded-xl glass font-orbitron text-xs text-emerald-300 hover:border-emerald-400">🔊 AUDIO ON</button>
+      </div>
+    </div>
+
+    <!-- Mode Cards -->
+    <div class="w-full max-w-2xl my-auto py-4 space-y-3">
+      <!-- Dedicated Story Mode Card -->
+      <button onclick="openStoryMap()" class="btn-sf w-full text-left glass rounded-2xl p-4 sm:p-5 border-l-4 border-emerald-400 hover:border-emerald-300 shadow-[0_0_32px_rgba(16,185,129,0.2)]">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-orbitron text-[10px] font-bold">CAMPAIGN</span>
+              <span id="menuStoryBadge" class="font-orbitron text-[10px] text-amber-300">ACT 1 • CH 1 / 10</span>
+            </div>
+            <div class="font-cinzel text-xl sm:text-2xl font-black text-white">STORY MODE: THE RISE OF DOOM</div>
+            <div class="text-xs text-slate-300 mt-0.5">Interactive World Map • From Tragedy to God Emperor Doom</div>
+          </div>
+          <!-- Sculpted Hooded Doctor Doom Mask SVG Icon -->
+          <div class="w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center">
+            <svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-[0_0_12px_rgba(16,185,129,0.7)]" aria-label="Doctor Doom Hooded Mask">
+              <!-- Draped Emerald Hood -->
+              <path d="M8 58 Q8 14 32 5 Q56 14 56 58 Q44 62 32 62 Q20 62 8 58 Z" fill="#0d3b20" stroke="#10b981" stroke-width="2" />
+              <!-- Deep Inner Hood Shadow -->
+              <ellipse cx="32" cy="34" rx="16" ry="20" fill="#02060a" />
+              <!-- Metallic Sculpted Faceplate -->
+              <path d="M19 26 L32 19 L45 26 L43 41 L38 51 L32 54 L26 51 L21 41 Z" fill="url(#doomMaskGrad)" stroke="#475569" stroke-width="1.2" />
+              <defs>
+                <linearGradient id="doomMaskGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#f1f5f9" />
+                  <stop offset="55%" stop-color="#cbd5e1" />
+                  <stop offset="100%" stop-color="#64748b" />
+                </linearGradient>
+              </defs>
+              <!-- Brow & Nose Ridge -->
+              <path d="M20 29 L32 33 L44 29 M32 20 L32 41" stroke="#0f172a" stroke-width="1.6" fill="none" />
+              <!-- Glowing Emerald Eyes -->
+              <polygon points="22,31 29,33 27,36 22,34" fill="#4ade80" />
+              <polygon points="42,31 35,33 37,36 42,34" fill="#4ade80" />
+              <!-- Riveted Mouth Grille -->
+              <rect x="25" y="43" width="14" height="6" rx="1" fill="#1e293b" />
+              <path d="M28 43 V49 M32 43 V49 M36 43 V49" stroke="#94a3b8" stroke-width="1.2" />
+            </svg>
+          </div>
+        </div>
+      </button>
+
+      <!-- 4 Official Battle Modes Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button onclick="openSelect('arcade')" class="btn-sf text-left glass rounded-2xl p-4 border-l-4 border-sky-400 hover:border-sky-300">
+          <div class="text-xl mb-1">⚔️</div>
+          <div class="font-orbitron text-sm sm:text-base font-black text-white">ARCADE VERSUS</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">17 Fighters • 3 Difficulties • Random Match &amp; Boss Rush</div>
+        </button>
+
+        <button onclick="openSelect('tag')" class="btn-sf text-left glass rounded-2xl p-4 border-l-4 border-amber-400 hover:border-amber-300">
+          <div class="text-xl mb-1">🔥</div>
+          <div class="font-orbitron text-sm sm:text-base font-black text-white">TAG TEAM (2v2)</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">2-Fighter Squads • Live Tag Switch (T) &amp; Synergy</div>
+        </button>
+
+        <button onclick="openSelect('local')" class="btn-sf text-left glass rounded-2xl p-4 border-l-4 border-rose-400 hover:border-rose-300">
+          <div class="text-xl mb-1">👥</div>
+          <div class="font-orbitron text-sm sm:text-base font-black text-white">LOCAL DUEL</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">2-Player Versus on 1 PC Keyboard or Gamepads</div>
+        </button>
+
+        <button onclick="openSelect('practice')" class="btn-sf text-left glass rounded-2xl p-4 border-l-4 border-purple-400 hover:border-purple-300">
+          <div class="text-xl mb-1">🥊</div>
+          <div class="font-orbitron text-sm sm:text-base font-black text-white">PRACTICE LAB</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">Infinite HP • Full Energy • Test All 17 Fighters &amp; Ultimates</div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Controls Hint & Stats -->
+    <div class="flex flex-wrap justify-between items-center gap-2 text-[10px] sm:text-xs font-orbitron text-slate-400">
+      <div>CONTROLS: <span class="text-white">WASD</span> Move • <span class="text-sky-300">J</span> Strike • <span class="text-amber-300">K</span> Kick/Sweep • <span class="text-emerald-300">L</span> Power • <span class="text-rose-300">U</span> Awaken/Ult • <span class="text-slate-200">AUTO-BLOCK</span></div>
+      <div id="menuStatsLine" class="text-amber-300">WINS: 0 • MAX COMBO: 0 • PARRIES: 0</div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. INTERACTIVE STORY WORLD MAP ==================== -->
+  <div id="storyScreen" class="fixed inset-0 z-30 hidden flex-col justify-between p-4 sm:p-6 bg-slate-950/88 backdrop-blur-md overflow-y-auto no-scrollbar">
+    <div class="flex flex-wrap justify-between items-center gap-2 max-w-6xl w-full mx-auto">
+      <div class="flex items-center gap-3">
+        <button onclick="goHome()" class="btn-sf px-3.5 py-2 rounded-xl glass font-orbitron text-xs text-slate-200">⬅ MENU</button>
+        <div>
+          <div class="font-orbitron text-[10px] text-emerald-400 tracking-widest">SHADOW WORLD MAP • AUTO-SAVED</div>
+          <h2 class="font-cinzel text-xl sm:text-3xl font-black text-white">THE RISE OF DOOM</h2>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="playPrologueCutscene(() => openStoryMap())" class="btn-sf px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 font-orbitron text-xs text-amber-300">🎬 WATCH PROLOGUE</button>
+      </div>
+    </div>
+
+    <!-- Interactive Multiverse World Map -->
+    <div class="relative max-w-6xl w-full mx-auto my-3 flex-1 min-h-[270px] sm:min-h-[340px] glass rounded-2xl border border-emerald-400/25 overflow-hidden bg-gradient-to-br from-emerald-950/40 via-slate-950/80 to-purple-950/40">
+      <svg id="storyMapLines" viewBox="0 0 1000 400" preserveAspectRatio="none" class="absolute inset-0 w-full h-full pointer-events-none"></svg>
+      <div id="storyMapNodes" class="absolute inset-0"></div>
+    </div>
+
+    <!-- Selected Chapter Details Bar -->
+    <div class="max-w-6xl w-full mx-auto glass rounded-2xl p-3.5 sm:p-4 border-l-4 border-amber-400 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-3 w-full sm:w-auto">
+        <img id="storySelPortrait" class="w-14 h-14 rounded-xl border-2 border-amber-400 bg-slate-950 object-cover shrink-0" alt="Boss" />
+        <div>
+          <div id="storySelAct" class="font-orbitron text-[10px] text-amber-400 tracking-widest">ACT I • CHAPTER 1</div>
+          <div id="storySelTitle" class="font-cinzel text-lg sm:text-xl font-black text-white">THE WEB OF NEW YORK</div>
+          <div id="storySelDesc" class="text-xs text-slate-300"></div>
+        </div>
+      </div>
+      <button onclick="launchStoryChapter()" class="btn-sf w-full sm:w-auto px-7 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-orbitron font-black text-xs sm:text-sm shadow-[0_0_24px_rgba(16,185,129,0.5)] shrink-0">
+        ⚔️ ENTER BATTLE
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 4. 4-SHOT ANIMATED PROLOGUE CUTSCENE OVERLAY ==================== -->
+  <div id="cutsceneOverlay" class="fixed inset-0 z-40 hidden flex-col justify-between p-5 sm:p-10 bg-gradient-to-t from-black/80 via-transparent to-black/60">
+    <div class="letterbox-bar top-0"></div>
+    <div class="letterbox-bar bottom-0"></div>
+
+    <div class="flex justify-between items-center relative z-50 pt-4">
+      <span id="cutsceneActTag" class="px-3 py-1 rounded-full glass font-orbitron text-xs text-emerald-400 tracking-widest">PROLOGUE</span>
+      <button id="cutsceneSkipBtn" onclick="finishCutscene()" class="btn-sf px-4 py-1.5 rounded-lg glass font-orbitron text-xs text-slate-200 hover:border-amber-400 opacity-0 pointer-events-none transition-opacity duration-700">SKIP ⏭</button>
+    </div>
+
+    <div class="w-full max-w-3xl mx-auto glass rounded-2xl p-4 sm:p-5 border-l-4 border-emerald-400 relative z-50 mb-4">
+      <div class="flex items-center justify-between mb-1">
+        <div id="cutsceneSpeaker" class="font-orbitron text-xs sm:text-sm font-black text-amber-400 tracking-widest uppercase">NARRATOR</div>
+        <span class="text-[10px] font-orbitron text-emerald-400 animate-pulse">🎙️ LIVE AUDIO</span>
+      </div>
+      <p id="cutsceneText" class="text-sm sm:text-lg text-white font-semibold leading-relaxed min-h-[52px]"></p>
+      <div class="mt-3 flex justify-between items-center">
+        <span id="cutsceneStepText" class="font-orbitron text-[10px] text-slate-400">1 / 4</span>
+        <button onclick="advanceCutscene()" class="btn-sf px-5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-orbitron font-black text-xs">NEXT ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. 17-CHARACTER SELECT (PHONE + PC SIDE-BY-SIDE LAYOUT) ==================== -->
+  <div id="selectScreen" class="fixed inset-0 z-30 hidden flex-col justify-between p-2.5 sm:p-4 bg-slate-950/92 backdrop-blur-md overflow-y-auto no-scrollbar">
+    <!-- Top Header -->
+    <div class="w-full max-w-6xl mx-auto flex flex-wrap justify-between items-center gap-2 mb-2">
+      <div class="flex items-center gap-2">
+        <button onclick="goHome()" class="btn-sf px-3 py-1.5 rounded-xl glass font-orbitron text-[10px] sm:text-xs text-slate-200">⬅ MENU</button>
+        <div>
+          <div id="selectModeTitle" class="font-cinzel text-base sm:text-2xl font-black text-white leading-none">ARCADE VERSUS</div>
+          <div id="selectHint" class="font-orbitron text-[9px] sm:text-[10px] text-emerald-400 mt-0.5">TAP ANY HERO FOR PLAYER 1</div>
+        </div>
+      </div>
+
+      <!-- Slot Picker Tabs -->
+      <div class="flex flex-wrap items-center gap-1 font-orbitron text-[9px] sm:text-[10px]">
+        <button id="slotBtn1" onclick="setPickSlot(1)" class="px-2.5 py-1.5 rounded-lg font-bold bg-sky-500/30 border-2 border-sky-400 text-sky-200">P1 HERO</button>
+        <button id="slotBtn1b" onclick="setPickSlot(1.5)" class="hidden px-2.5 py-1.5 rounded-lg font-bold glass text-slate-300">P1 PARTNER</button>
+        <button id="slotBtn2" onclick="setPickSlot(2)" class="px-2.5 py-1.5 rounded-lg font-bold glass text-slate-300">OPPONENT</button>
+        <button id="slotBtn2b" onclick="setPickSlot(2.5)" class="hidden px-2.5 py-1.5 rounded-lg font-bold glass text-slate-300">CPU PARTNER</button>
+      </div>
+    </div>
+
+    <!-- TOP SIDE-BY-SIDE: PLAYER 1 & OPPONENT LIVE FULL-BODY MODELS (Always Visible on Phone & PC!) -->
+    <div class="w-full max-w-6xl mx-auto grid grid-cols-2 gap-2 sm:gap-4 mb-2">
+      <!-- P1 Card -->
+      <div onclick="setPickSlot(1)" id="p1SelectCard" class="glass rounded-2xl p-2.5 sm:p-3.5 border-l-4 border-sky-400 cursor-pointer transition-all">
+        <div class="flex flex-wrap justify-between items-center gap-1 mb-1">
+          <span class="px-2 py-0.5 rounded bg-sky-500/25 text-sky-300 font-orbitron text-[9px] sm:text-[10px] font-bold">PLAYER 1</span>
+          <div class="flex items-center gap-1">
+            <button id="p1FormBtn" onclick="event.stopPropagation(); toggleForm(1)" class="hidden btn-sf px-2 py-0.5 rounded bg-purple-600/30 border border-purple-400 text-[9px] font-orbitron text-purple-200">⚡ <span id="p1FormName">NORMAL</span></button>
+            <button onclick="event.stopPropagation(); toggleSkin(1)" class="btn-sf px-2 py-0.5 rounded bg-slate-800 border border-white/15 text-[9px] font-orbitron text-amber-300 hover:border-amber-400">🎨 <span id="p1SkinName">CLASSIC</span></button>
+          </div>
+        </div>
+        <div class="relative w-full h-32 sm:h-44 rounded-xl bg-gradient-to-b from-slate-900/90 via-slate-950 to-black border border-sky-400/25 overflow-hidden mb-1.5 flex items-center justify-center">
+          <canvas id="p1PreviewCanvas" width="240" height="190" class="w-full h-full object-contain"></canvas>
+        </div>
+        <div class="flex items-center gap-2">
+          <img id="p1PortraitBig" class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg border-2 border-sky-400 bg-slate-950 object-cover shrink-0" alt="P1" />
+          <div class="min-w-0">
+            <div id="p1Name" class="font-cinzel text-sm sm:text-xl font-black text-white leading-none truncate">DOOM</div>
+            <div id="p1Title" class="text-[8px] sm:text-[10px] text-emerald-400 font-orbitron mt-0.5 truncate">THE SOVEREIGN</div>
+          </div>
+        </div>
+        <div class="hidden sm:block text-[10px] text-slate-300 mt-1.5 space-y-0.5">
+          <div class="truncate"><b class="text-white">Power:</b> <span id="p1PowerDesc"></span></div>
+          <div class="truncate"><b class="text-amber-300">Awaken:</b> <span id="p1AwakenName"></span></div>
+          <div class="truncate"><b class="text-rose-300">Ult:</b> <span id="p1UltName"></span></div>
+        </div>
+        <div id="p1PartnerBox" class="hidden mt-1.5 pt-1 border-t border-white/10 text-[10px] text-sky-300 font-orbitron truncate">
+          PARTNER: <span id="p1PartnerName" class="text-white">IRON</span>
+        </div>
+      </div>
+
+      <!-- P2 Card -->
+      <div onclick="setPickSlot(2)" id="p2SelectCard" class="glass rounded-2xl p-2.5 sm:p-3.5 border-r-4 border-rose-500 text-right cursor-pointer transition-all">
+        <div class="flex flex-wrap justify-between items-center gap-1 mb-1">
+          <div class="flex items-center gap-1">
+            <button onclick="event.stopPropagation(); toggleSkin(2)" class="btn-sf px-2 py-0.5 rounded bg-slate-800 border border-white/15 text-[9px] font-orbitron text-amber-300 hover:border-amber-400">🎨 <span id="p2SkinName">ENDGAME</span></button>
+            <button id="p2FormBtn" onclick="event.stopPropagation(); toggleForm(2)" class="hidden btn-sf px-2 py-0.5 rounded bg-purple-600/30 border border-purple-400 text-[9px] font-orbitron text-purple-200">⚡ <span id="p2FormName">NORMAL</span></button>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-rose-500/25 text-rose-300 font-orbitron text-[9px] sm:text-[10px] font-bold" id="p2Label">CPU</span>
+        </div>
+        <div class="relative w-full h-32 sm:h-44 rounded-xl bg-gradient-to-b from-slate-900/90 via-slate-950 to-black border border-rose-500/25 overflow-hidden mb-1.5 flex items-center justify-center">
+          <canvas id="p2PreviewCanvas" width="240" height="190" class="w-full h-full object-contain"></canvas>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <div class="min-w-0">
+            <div id="p2Name" class="font-cinzel text-sm sm:text-xl font-black text-white leading-none truncate">CAP</div>
+            <div id="p2Title" class="text-[8px] sm:text-[10px] text-rose-400 font-orbitron mt-0.5 truncate">ENDGAME SENTINEL</div>
+          </div>
+          <img id="p2PortraitBig" class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg border-2 border-rose-500 bg-slate-950 object-cover shrink-0" alt="P2" />
+        </div>
+        <div class="hidden sm:block text-[10px] text-slate-300 mt-1.5 space-y-0.5">
+          <div class="truncate"><b class="text-white">Power:</b> <span id="p2PowerDesc"></span></div>
+          <div class="truncate"><b class="text-amber-300">Awaken:</b> <span id="p2AwakenName"></span></div>
+          <div class="truncate"><b class="text-rose-300">Ult:</b> <span id="p2UltName"></span></div>
+        </div>
+        <div id="p2PartnerBox" class="hidden mt-1.5 pt-1 border-t border-white/10 text-[10px] text-rose-300 font-orbitron truncate">
+          PARTNER: <span id="p2PartnerName" class="text-white">THOR</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- MIDDLE: SCROLLABLE 17-CHARACTER PORTRAIT BAR -->
+    <div class="w-full max-w-6xl mx-auto mb-2">
+      <div class="flex justify-between items-center px-1 mb-1">
+        <span class="font-orbitron text-[9px] text-slate-400 tracking-widest">SELECT FROM ALL 17 FIGHTERS (SCROLL ⇄)</span>
+        <span class="font-orbitron text-[9px] text-amber-300">17 ROSTER ACTIVE</span>
+      </div>
+      <div id="rosterGrid" class="flex flex-nowrap overflow-x-auto gap-2 glass rounded-2xl p-2 no-scrollbar"></div>
+    </div>
+
+    <!-- BOTTOM: STAGE, DIFFICULTY, RANDOM, BOSS RUSH & FIGHT NOW -->
+    <div class="w-full max-w-6xl mx-auto glass rounded-2xl p-2.5 sm:p-3 space-y-2">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div id="diffWrap">
+          <div class="font-orbitron text-[9px] text-slate-400 mb-1">AI DIFFICULTY</div>
+          <div class="grid grid-cols-3 gap-1 font-orbitron">
+            <button id="diff_rookie" onclick="setDifficulty('rookie')" class="py-1 rounded text-[9px] font-bold bg-slate-800 border border-white/10 text-slate-300">ROOKIE</button>
+            <button id="diff_warrior" onclick="setDifficulty('warrior')" class="py-1 rounded text-[9px] font-bold bg-emerald-500/25 border border-emerald-400 text-emerald-300">WARRIOR</button>
+            <button id="diff_doomsday" onclick="setDifficulty('doomsday')" class="py-1 rounded text-[9px] font-bold bg-slate-800 border border-white/10 text-slate-300">DOOMSDAY</button>
+          </div>
+        </div>
+        <div>
+          <div class="font-orbitron text-[9px] text-slate-400 mb-1">ARENA STAGE</div>
+          <div class="grid grid-cols-4 gap-1 font-orbitron">
+            <button id="stBtn_0" onclick="setArena(0)" class="py-1 rounded text-[9px] font-bold bg-amber-500/25 border border-amber-400 text-amber-300">LATVERIA</button>
+            <button id="stBtn_1" onclick="setArena(1)" class="py-1 rounded text-[9px] font-bold bg-slate-800 border border-white/10 text-slate-300">BATTLEW.</button>
+            <button id="stBtn_2" onclick="setArena(2)" class="py-1 rounded text-[9px] font-bold bg-slate-800 border border-white/10 text-slate-300">BIFROST</button>
+            <button id="stBtn_3" onclick="setArena(3)" class="py-1 rounded text-[9px] font-bold bg-slate-800 border border-white/10 text-slate-300">OMNIVERSE</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <div class="flex items-center gap-1.5">
+          <button onclick="randomizeMatch()" class="btn-sf px-3 py-2 rounded-xl bg-slate-800 border border-white/15 font-orbitron text-[10px] text-sky-300 hover:border-sky-400">🎲 RANDOM</button>
+          <button id="bossRushBtn" onclick="startBossRush()" class="btn-sf px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-500/50 font-orbitron text-[10px] text-rose-300 hover:border-rose-400">💀 BOSS RUSH</button>
+        </div>
+        <button onclick="startMatchFromSelect()" class="btn-sf flex-1 sm:flex-none px-7 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-orbitron font-black text-xs sm:text-sm shadow-[0_0_24px_rgba(16,185,129,0.5)]">
+          ⚔️ FIGHT NOW
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. BATTLE HUD ==================== -->
+  <div id="battleHud" class="fixed inset-x-0 top-0 z-20 hidden p-2.5 sm:p-4 pointer-events-none">
+    <div class="max-w-6xl mx-auto flex items-start justify-between gap-2 sm:gap-4">
+      <!-- P1 HUD -->
+      <div class="flex-1 flex items-center gap-2">
+        <img id="hudP1Portrait" class="w-11 h-11 sm:w-14 sm:h-14 rounded-xl border-2 border-sky-400 bg-slate-950 object-cover shrink-0 shadow-lg" alt="P1" />
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between mb-0.5">
+            <div class="flex items-center gap-1.5 truncate">
+              <span id="hudP1Name" class="font-cinzel text-xs sm:text-base font-black text-white truncate">DOOM</span>
+              <span id="hudP1AwakenTag" class="hidden px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-orbitron text-[8px] font-black">AWAKENED</span>
+            </div>
+            <div class="flex gap-1">
+              <span id="p1Orb1" class="w-2.5 h-2.5 rounded-full border border-amber-400/60 bg-slate-900"></span>
+              <span id="p1Orb2" class="w-2.5 h-2.5 rounded-full border border-amber-400/60 bg-slate-900"></span>
+            </div>
+          </div>
+          <!-- HP Bar -->
+          <div class="h-3.5 sm:h-4 w-full bg-slate-900/90 rounded-md overflow-hidden border border-white/20 relative">
+            <div id="hudP1HpLag" class="absolute inset-y-0 left-0 bg-amber-400/70 transition-all duration-300" style="width: 100%"></div>
+            <div id="hudP1Hp" class="absolute inset-y-0 left-0 bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-75" style="width: 100%"></div>
+          </div>
+          <!-- Energy Meter -->
+          <div class="h-2 w-4/5 mt-1 bg-slate-900/90 rounded-full overflow-hidden border border-white/15">
+            <div id="hudP1Meter" class="h-full bg-gradient-to-r from-sky-500 via-cyan-300 to-amber-300 transition-all duration-100" style="width: 30%"></div>
+          </div>
+          <div id="hudP1Combo" class="font-orbitron text-xs sm:text-sm font-black text-amber-300 mt-1 h-4"></div>
+        </div>
+      </div>
+
+      <!-- Center Timer & Pause -->
+      <div class="flex flex-col items-center shrink-0">
+        <div id="hudTimer" class="w-12 h-11 sm:w-16 sm:h-14 rounded-xl glass border-2 border-amber-400/60 flex items-center justify-center font-orbitron text-lg sm:text-2xl font-black text-white shadow-lg">99</div>
+        <div class="flex gap-1 mt-1 pointer-events-auto">
+          <button onclick="togglePause()" class="px-2 py-0.5 rounded bg-slate-900/80 border border-white/15 font-orbitron text-[9px] text-slate-200">⏸</button>
+          <button id="hudTagBtn" onclick="triggerTagSwitch(1)" class="hidden px-2 py-0.5 rounded bg-amber-500/30 border border-amber-400 font-orbitron text-[9px] text-amber-200">TAG (T)</button>
+        </div>
+      </div>
+
+      <!-- P2 HUD -->
+      <div class="flex-1 flex items-center flex-row-reverse gap-2">
+        <img id="hudP2Portrait" class="w-11 h-11 sm:w-14 sm:h-14 rounded-xl border-2 border-rose-500 bg-slate-950 object-cover shrink-0 shadow-lg" alt="P2" />
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between flex-row-reverse mb-0.5">
+            <div class="flex items-center gap-1.5 truncate">
+              <span id="hudP2AwakenTag" class="hidden px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-orbitron text-[8px] font-black">AWAKENED</span>
+              <span id="hudP2Name" class="font-cinzel text-xs sm:text-base font-black text-white truncate">CAP</span>
+            </div>
+            <div class="flex gap-1">
+              <span id="p2Orb1" class="w-2.5 h-2.5 rounded-full border border-rose-400/60 bg-slate-900"></span>
+              <span id="p2Orb2" class="w-2.5 h-2.5 rounded-full border border-rose-400/60 bg-slate-900"></span>
+            </div>
+          </div>
+          <!-- HP Bar -->
+          <div class="h-3.5 sm:h-4 w-full bg-slate-900/90 rounded-md overflow-hidden border border-white/20 relative">
+            <div id="hudP2HpLag" class="absolute inset-y-0 right-0 bg-amber-400/70 transition-all duration-300" style="width: 100%"></div>
+            <div id="hudP2Hp" class="absolute inset-y-0 right-0 bg-gradient-to-l from-rose-600 to-orange-400 transition-all duration-75" style="width: 100%"></div>
+          </div>
+          <!-- Energy Meter -->
+          <div class="h-2 w-4/5 ml-auto mt-1 bg-slate-900/90 rounded-full overflow-hidden border border-white/15">
+            <div id="hudP2Meter" class="h-full ml-auto bg-gradient-to-l from-rose-500 via-fuchsia-400 to-amber-300 transition-all duration-100" style="width: 30%"></div>
+          </div>
+          <div id="hudP2Combo" class="font-orbitron text-xs sm:text-sm font-black text-rose-300 text-right mt-1 h-4"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Center Dramatic Banner -->
+  <div id="centerBanner" class="fixed inset-0 z-30 hidden items-center justify-center pointer-events-none px-4">
+    <div id="bannerBox" class="text-center">
+      <div id="bannerMain" class="font-cinzel text-4xl sm:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-white via-amber-200 to-amber-500 drop-shadow-[0_6px_24px_rgba(0,0,0,0.95)]">FIGHT!</div>
+      <div id="bannerSub" class="font-orbitron text-xs sm:text-lg font-bold tracking-[0.35em] text-emerald-300 mt-1"></div>
+    </div>
+  </div>
+
+  <!-- Pre-Fight Rival Dialogue Box -->
+  <div id="rivalDialogueBox" class="fixed inset-x-0 bottom-20 sm:bottom-12 z-30 hidden justify-center px-4 pointer-events-none">
+    <div class="glass rounded-2xl px-5 py-3 max-w-xl w-full border-l-4 border-amber-400 text-center">
+      <div id="rivalSpeaker" class="font-orbitron text-xs font-black text-amber-400 tracking-widest">DOOM</div>
+      <div id="rivalLine" class="text-sm sm:text-base text-white italic font-semibold mt-0.5"></div>
+    </div>
+  </div>
+
+  <!-- Beam Clash Power Struggle Overlay -->
+  <div id="beamClashOverlay" class="fixed inset-x-0 top-24 z-30 hidden flex-col items-center px-4">
+    <div class="glass rounded-2xl p-3 max-w-md w-full border-2 border-amber-400 text-center shadow-[0_0_30px_rgba(251,191,36,0.5)]">
+      <div class="font-orbitron text-xs sm:text-sm font-black text-amber-300 tracking-widest animate-pulse">⚡ BEAM CLASH! MASH [J] OR TAP! ⚡</div>
+      <div class="h-4 w-full bg-rose-600 rounded-full overflow-hidden border border-white/30 mt-2">
+        <div id="beamClashBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-75" style="width: 50%"></div>
+      </div>
+      <button onclick="clashMashP1()" class="btn-sf mt-2 px-6 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-orbitron font-black text-xs">⚡ PUSH BEAM!</button>
+    </div>
+  </div>
+
+  <!-- ==================== 7. SHADOW FIGHT 2 MOBILE JOYSTICK & ACTION PAD ==================== -->
+  <div id="mobileControls" class="hidden">
+    <div id="joystickZone">
+      <div id="joystickBase">
+        <!-- Shadow Fight 2 Directional Arrow Hints -->
+        <span class="absolute top-1.5 left-1/2 -translate-x-1/2 text-[10px] text-slate-300/70 pointer-events-none">▲</span>
+        <span class="absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[10px] text-slate-300/70 pointer-events-none">▼</span>
+        <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-300/70 pointer-events-none">◀</span>
+        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-300/70 pointer-events-none">▶</span>
+        <div id="joystickKnob"></div>
+      </div>
+    </div>
+
+    <div id="sf2ActionPad">
+      <!-- SF2 Primary Bottom Row: Large PUNCH & KICK -->
+      <button id="mBtnStrike" type="button" class="arcade-btn absolute right-[82px] bottom-[8px] w-[72px] h-[72px] bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 border-[2.5px] border-sky-300 text-[10px]">
+        <span class="text-2xl leading-none">👊</span><span class="mt-0.5">PUNCH</span>
+      </button>
+      <button id="mBtnKick" type="button" class="arcade-btn absolute right-[4px] bottom-[26px] w-[68px] h-[68px] bg-gradient-to-br from-amber-500 via-orange-600 to-orange-900 border-[2.5px] border-amber-300 text-[10px]">
+        <span class="text-xl leading-none">🦵</span><span class="mt-0.5">KICK</span>
+      </button>
+      <!-- SF2 Upper Curve: MAGIC & ULT -->
+      <button id="mBtnPower" type="button" class="arcade-btn absolute right-[104px] bottom-[92px] w-[58px] h-[58px] bg-gradient-to-br from-emerald-500 via-teal-600 to-teal-900 border-2 border-emerald-300 text-[9px]">
+        <span class="text-lg leading-none">⚡</span><span>MAGIC</span>
+      </button>
+      <button id="mBtnUlt" type="button" class="arcade-btn absolute right-[24px] bottom-[106px] w-[58px] h-[58px] bg-gradient-to-br from-rose-500 via-purple-600 to-purple-950 border-2 border-rose-300 text-[9px]">
+        <span class="text-lg leading-none">🔥</span><span>ULT</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 8. VICTORY & ANIMATED RANKING MODAL ==================== -->
+  <div id="victoryModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/82 backdrop-blur-md p-4">
+    <div class="glass rounded-2xl p-6 max-w-md w-full text-center border border-amber-400/50 shadow-[0_0_50px_rgba(245,158,11,0.28)]">
+      <div class="flex items-center justify-center gap-4 mb-3">
+        <div id="rankMedal" class="w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-500 to-rose-600 text-slate-950 font-orbitron font-black text-3xl flex items-center justify-center shadow-[0_0_28px_rgba(251,191,36,0.75)] border-2 border-yellow-100">SS</div>
+        <div class="text-left">
+          <div class="font-orbitron text-[10px] tracking-[0.3em] text-amber-400">PERFORMANCE RANK</div>
+          <div id="rankLabel" class="font-cinzel text-2xl font-black text-white">GOD EMPEROR</div>
+          <div id="rankPointsTxt" class="font-orbitron text-[11px] text-emerald-400 font-bold">BATTLE SCORE: 100 / 100</div>
+        </div>
+      </div>
+
+      <h2 id="winnerName" class="font-cinzel text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-white to-amber-400 mt-1">DOOM WINS</h2>
+      <p id="winnerQuote" class="text-slate-300 italic text-xs sm:text-sm mt-1 mb-4"></p>
+
+      <!-- Animated Performance Breakdown Bars -->
+      <div class="space-y-2 mb-4 text-left bg-slate-950/75 p-3 rounded-xl border border-white/10">
+        <div>
+          <div class="flex justify-between text-[10px] font-orbitron text-slate-300 mb-0.5">
+            <span>VITALITY REMAINING</span><span id="valHpBar" class="text-emerald-400 font-bold">100%</span>
+          </div>
+          <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="barHp" class="h-full bg-gradient-to-r from-emerald-500 to-lime-300 transition-all duration-700" style="width:0%"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] font-orbitron text-slate-300 mb-0.5">
+            <span>COMBO MASTERY</span><span id="statMaxCombo" class="text-sky-400 font-bold">0 HITS</span>
+          </div>
+          <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="barCombo" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-700" style="width:0%"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] font-orbitron text-slate-300 mb-0.5">
+            <span>DEFENSE &amp; PARRIES</span><span id="statParries" class="text-amber-400 font-bold">0</span>
+          </div>
+          <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="barParry" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-700" style="width:0%"></div></div>
+        </div>
+        <div class="pt-1.5 border-t border-white/10 flex justify-between text-[10px] font-orbitron text-slate-300">
+          <span>ROUND SCORE</span><span id="statScore" class="text-white font-bold">2 - 0</span>
+        </div>
+      </div>
+
+      <div id="victoryActions" class="flex flex-wrap gap-2 justify-center"></div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="pauseModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="glass rounded-2xl p-6 max-w-xs w-full text-center space-y-3 border border-white/15">
+      <h3 class="font-cinzel text-2xl font-black text-white">PAUSED</h3>
+      <button onclick="togglePause()" class="btn-sf w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-orbitron font-black text-xs">▶ RESUME BATTLE</button>
+      <button onclick="restartCurrentMatch()" class="btn-sf w-full py-2.5 rounded-xl bg-slate-800 border border-white/15 font-orbitron font-bold text-xs text-white">🔄 RESTART MATCH</button>
+      <button onclick="openSettings()" class="btn-sf w-full py-2.5 rounded-xl bg-slate-800 border border-white/15 font-orbitron font-bold text-xs text-amber-300">⚙️ SETTINGS</button>
+      <button onclick="goHome()" class="btn-sf w-full py-2.5 rounded-xl bg-rose-500/20 border border-rose-500/40 font-orbitron font-bold text-xs text-rose-300">🏠 MAIN MENU</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="glass rounded-2xl p-6 max-w-sm w-full space-y-4 border border-white/15 max-h-[90vh] overflow-y-auto no-scrollbar">
+      <div class="flex justify-between items-center">
+        <h3 class="font-cinzel text-xl font-black text-white">SETTINGS</h3>
+        <button onclick="closeSettings()" class="text-slate-400 hover:text-white font-orbitron text-sm px-2 py-1">✕</button>
+      </div>
+      <div>
+        <div class="font-orbitron text-[10px] text-slate-400 mb-1.5">GRAPHICS QUALITY (AUTO-DETECTED)</div>
+        <div class="grid grid-cols-4 gap-1.5 font-orbitron text-[10px]">
+          <button id="q_auto" onclick="setQuality('auto')" class="py-1.5 rounded-lg border border-emerald-400 bg-emerald-500/20 text-emerald-300 font-bold">AUTO</button>
+          <button id="q_low" onclick="setQuality('low')" class="py-1.5 rounded-lg border border-white/10 bg-slate-800 text-slate-300 font-bold">LOW</button>
+          <button id="q_high" onclick="setQuality('high')" class="py-1.5 rounded-lg border border-white/10 bg-slate-800 text-slate-300 font-bold">HIGH</button>
+          <button id="q_ultra" onclick="setQuality('ultra')" class="py-1.5 rounded-lg border border-white/10 bg-slate-800 text-slate-300 font-bold">ULTRA</button>
+        </div>
+      </div>
+      <div class="flex items-center justify-between bg-slate-900/70 p-3 rounded-xl border border-white/10">
+        <span class="font-orbitron text-xs text-slate-200">SOUND &amp; SPOKEN VOICES</span>
+        <button id="settingsAudioBtn" onclick="toggleSoundUI()" class="px-3 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400 font-orbitron text-xs text-emerald-300 font-bold">ON</button>
+      </div>
+
+      <!-- INFO SECTION (Created by Ronit) -->
+      <div class="bg-slate-900/75 rounded-xl border border-emerald-400/25 overflow-hidden">
+        <button onclick="toggleInfoPanel()" class="w-full flex items-center justify-between p-3 text-left hover:bg-white/5 transition-colors">
+          <span class="font-orbitron text-xs font-bold text-emerald-300">ℹ️ INFO</span>
+          <span id="infoToggleIcon" class="font-orbitron text-[10px] text-slate-400">▼</span>
+        </button>
+        <div id="settingsInfoBody" class="hidden px-3 pb-3 pt-1 border-t border-white/10 space-y-1.5 text-left">
+          <div class="font-cinzel text-sm font-black text-white">DOOMSDAY: RECKONING</div>
+          <div class="text-[11px] text-slate-300 leading-relaxed">
+            Shadow Fight 2.5D Multiverse Fighter featuring 17 Legends, Awakened Forms, Interactive Story World Map, Tag Team (2v2), Local Duel, &amp; Practice Lab.
+          </div>
+          <div class="mt-2 pt-2 border-t border-white/10 space-y-0.5">
+            <div class="font-orbitron text-[11px] font-black text-amber-400">CREATED BY RONIT</div>
+            <div class="font-orbitron text-[10px] text-emerald-300 tracking-wide">BUILT FOR GAMERS BY RONIT</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-2 border-t border-white/10 flex justify-between items-center">
+        <button id="resetSaveBtn" onclick="confirmResetSave()" class="px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/40 font-orbitron text-[10px] text-rose-300">🗑️ RESET STORY SAVE</button>
+        <button onclick="closeSettings()" class="px-5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-orbitron font-black text-xs">DONE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Message Box (replaces alert/confirm cleanly) -->
+  <div id="toastBox" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-xl glass border border-amber-400/60 font-orbitron text-xs text-amber-300 shadow-lg"></div>
+
+  <script>
+    // =========================================================================
+    // 1. PERSISTENT AUTO-SAVE, TOAST, HAPTICS, WEB AUDIO SFX & SPOKEN VOICES
+    // =========================================================================
+    const SAVE_KEY = 'doomsday_reckoning_sf25d_save_v4';
+    const DEFAULT_SAVE = {
+      storyStage: 0,
+      storyCompleted: false,
+      prologueSeen: false,
+      unlockedGodDoom: false,
+      unlockedBeyonder: false,
+      quality: 'auto',
+      sound: true,
+      stats: { wins: 0, maxCombo: 0, parries: 0 }
+    };
+
+    let saveData = structuredClone(DEFAULT_SAVE);
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        saveData = { ...structuredClone(DEFAULT_SAVE), ...parsed, stats: { ...DEFAULT_SAVE.stats, ...(parsed.stats || {}) } };
+      }
+    } catch (e) { /* ignore storage errors */ }
+
+    function persistSave() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) {}
+      if (typeof updateMenuBadges === 'function') updateMenuBadges();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBox');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function triggerHaptic(ms) {
+      try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+    }
+
+    // Web Audio Procedural SFX & BGM Engine (zero external audio URLs)
+    const sfx = (() => {
+      let ac = null, bgmInterval = null;
+      const ctxA = () => {
+        if (!saveData.sound) return null;
+        if (!ac) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) ac = new AC();
+        }
+        if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+        return ac;
+      };
+      const tone = (freq, endFreq, dur, type = 'sine', vol = 0.14) => {
+        const c = ctxA(); if (!c) return;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, c.currentTime);
+        if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), c.currentTime + dur);
+        g.gain.setValueAtTime(vol, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(); o.stop(c.currentTime + dur);
+      };
+      const noise = (dur, vol = 0.12) => {
+        const c = ctxA(); if (!c) return;
+        const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+        const src = c.createBufferSource(), g = c.createGain();
+        src.buffer = buf; g.gain.setValueAtTime(vol, c.currentTime);
+        src.connect(g); g.connect(c.destination); src.start();
+      };
+      return {
+        hover: () => tone(520, 740, 0.06, 'triangle', 0.07),
+        whoosh: (heavy) => { noise(heavy ? 0.16 : 0.09, heavy ? 0.14 : 0.08); tone(heavy ? 180 : 280, 70, heavy ? 0.14 : 0.08, 'sine', 0.09); },
+        hit: (heavy) => { noise(heavy ? 0.18 : 0.09, heavy ? 0.22 : 0.14); tone(heavy ? 130 : 210, 38, heavy ? 0.2 : 0.1, 'sawtooth', heavy ? 0.2 : 0.12); },
+        block: (parry) => { tone(parry ? 880 : 420, parry ? 1320 : 240, parry ? 0.2 : 0.09, 'triangle', parry ? 0.2 : 0.11); },
+        beam: () => { tone(240, 620, 0.28, 'sawtooth', 0.12); noise(0.22, 0.1); },
+        thunder: () => { noise(0.4, 0.24); tone(120, 32, 0.38, 'sawtooth', 0.2); },
+        ult: () => { tone(110, 440, 0.45, 'sawtooth', 0.16); tone(65, 32, 0.55, 'sine', 0.22); noise(0.32, 0.14); },
+        awaken: () => { tone(220, 880, 0.45, 'triangle', 0.16); tone(330, 660, 0.4, 'sine', 0.12); },
+        ko: () => { tone(95, 28, 0.65, 'sawtooth', 0.24); noise(0.45, 0.2); },
+        announcer: () => { tone(180, 260, 0.18, 'triangle', 0.12); },
+        portal: () => { tone(140, 480, 0.6, 'sine', 0.14); noise(0.4, 0.1); },
+        forge: () => { tone(780, 320, 0.25, 'square', 0.14); noise(0.25, 0.16); },
+        startBGM: () => {
+          if (bgmInterval) clearInterval(bgmInterval);
+          let step = 0;
+          const notes = [82.4, 82.4, 98.0, 82.4, 110.0, 98.0, 73.4, 82.4];
+          bgmInterval = setInterval(() => {
+            if (!saveData.sound || appState !== 'fighting' || isPaused) return;
+            tone(notes[step % notes.length], notes[step % notes.length] * 0.96, 0.22, 'triangle', 0.045);
+            step++;
+          }, 290);
+        },
+        stopBGM: () => { if (bgmInterval) { clearInterval(bgmInterval); bgmInterval = null; } },
+        toggle: () => {
+          saveData.sound = !saveData.sound;
+          if (!saveData.sound) { voice.stop(); sfx.stopBGM(); }
+          persistSave();
+        }
+      };
+    })();
+
+    // Spoken Battle Announcer, Narrator & Character Voices (Web Speech API)
+    const voice = (() => {
+      const speak = (text, pitch = 0.85, rate = 1.0) => {
+        if (!saveData.sound || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(String(text).replace(/"/g, ''));
+          u.pitch = pitch; u.rate = rate; u.volume = 0.95;
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      };
+      return {
+        announce: (txt) => speak(txt, 0.65, 1.05),
+        narrate: (txt) => speak(txt, 0.78, 0.96),
+        character: (id, txt) => {
+          const deep = ['doom', 'hulk', 'thor', 'thing', 'magneto', 'beyonder'].includes(id);
+          const high = ['wanda', 'sue', 'spider'].includes(id);
+          speak(txt, deep ? 0.62 : (high ? 1.18 : 0.92), deep ? 0.92 : 1.02);
+        },
+        stop: () => { try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {} }
+      };
+    })();
+
+    // =========================================================================
+    // 2. COMPLETE 17-CHARACTER ROSTER, ARENAS, STORY WORLD MAP & DIALOGUES
+    // =========================================================================
+    const ROSTER = [
+      {
+        id: 'doom', name: 'DOOM', title: 'THE SOVEREIGN', scale: 1.06, bulk: 1.08, speed: 350, power: 1.12,
+        style: 'mystic', magicFx: 'doom_emerald', headStyle: 'hood_mask', hasCape: true, weapon: 'orb', specialType: 'doom_bolt', weather: 'emerald',
+        powerDesc: 'Emerald Lightning Arc, Arcane Orb & Foot Dive',
+        awakenName: 'God Emperor Doom', ultName: 'Sovereign Doomsday Beam',
+        quote: '"All hope lies in Doom. Kneel before your Sovereign!"',
+        skin1: { name: 'CLASSIC', body: '#14532d', armor: '#94a3b8', accent: '#10b981', cape: '#0d3b20', mask: '#cbd5e1', eyes: '#4ade80' },
+        skin2: { name: 'INFAMOUS IRON', body: '#334155', armor: '#cbd5e1', accent: '#38bdf8', cape: '#14532d', mask: '#e2e8f0', eyes: '#38bdf8' },
+        awaken: { name: 'GOD EMPEROR', body: '#f8fafc', armor: '#fbbf24', accent: '#4ade80', cape: '#e2e8f0', mask: '#f1f5f9', eyes: '#ffffff' }
+      },
+      {
+        id: 'cap', name: 'CAP', title: 'ENDGAME SENTINEL', scale: 1.02, bulk: 1.06, speed: 385, power: 1.04,
+        style: 'weapon', magicFx: 'shield', headStyle: 'cap_helm', hasCape: false, weapon: 'shield', specialType: 'shield', weather: 'none',
+        powerDesc: 'Returning Vibranium Shield Throw & Endgame Scale-Mail',
+        awakenName: 'Worthy Cap', ultName: 'Avengers Assemble Strike',
+        quote: '"I can do this all day."',
+        skin1: { name: 'ENDGAME', body: '#1e3a5f', armor: '#991b1b', accent: '#38bdf8', cape: '#1e3a5f', mask: '#1e3a5f', eyes: '#e2e8f0' },
+        skin2: { name: 'STEALTH', body: '#0f172a', armor: '#475569', accent: '#7dd3fc', cape: '#0f172a', mask: '#1e293b', eyes: '#e2e8f0' },
+        awaken: { name: 'WORTHY CAP', body: '#1e3a8a', armor: '#cbd5e1', accent: '#38bdf8', cape: '#1e3a8a', mask: '#1e3a8a', eyes: '#7dd3fc' }
+      },
+      {
+        id: 'iron', name: 'IRON', title: 'MARK 85 ARCHITECT', scale: 1.03, bulk: 1.04, speed: 390, power: 1.04,
+        style: 'tech', magicFx: 'unibeam', headStyle: 'iron_helm', hasCape: false, weapon: 'repulsor', specialType: 'unibeam', weather: 'none',
+        powerDesc: 'Hovering Chest Unibeam & Twin Repulsors',
+        awakenName: 'Nano-Wings Overdrive', ultName: 'Maximum Pulse Unibeam',
+        quote: '"Armor beats sorcery every single time."',
+        skin1: { name: 'MARK 85', body: '#991b1b', armor: '#eab308', accent: '#38bdf8', cape: '#991b1b', mask: '#eab308', eyes: '#7dd3fc' },
+        skin2: { name: 'SUPERIOR', body: '#cbd5e1', armor: '#475569', accent: '#38bdf8', cape: '#cbd5e1', mask: '#e2e8f0', eyes: '#38bdf8' },
+        awaken: { name: 'OVERDRIVE', body: '#b91c1c', armor: '#fbbf24', accent: '#00f2ff', cape: '#fbbf24', mask: '#fbbf24', eyes: '#ffffff' }
+      },
+      {
+        id: 'thor', name: 'THOR', title: 'GOD OF THUNDER', scale: 1.08, bulk: 1.15, speed: 350, power: 1.15,
+        style: 'weapon', magicFx: 'lightning', headStyle: 'bearded_god', hasCape: true, weapon: 'hammer', specialType: 'hammer_thunder', weather: 'lightning',
+        powerDesc: 'Returning Mjolnir / Stormbreaker + Sky Bifrost Lightning',
+        awakenName: 'Rune King Thor', ultName: 'Odinforce Stormbreaker',
+        quote: '"Bring me DOOM!"',
+        skin1: { name: 'MJOLNIR', body: '#1e293b', armor: '#cbd5e1', accent: '#38bdf8', cape: '#991b1b', mask: '#e6b89c', eyes: '#7dd3fc' },
+        skin2: { name: 'STORMBREAKER', body: '#0f172a', armor: '#94a3b8', accent: '#00f2ff', cape: '#7f1d1d', mask: '#e6b89c', eyes: '#00f2ff' },
+        awaken: { name: 'RUNE KING', body: '#0f172a', armor: '#fbbf24', accent: '#7dd3fc', cape: '#dc2626', mask: '#e6b89c', eyes: '#ffffff' }
+      },
+      {
+        id: 'strange', name: 'STRANGE', title: 'SORCERER SUPREME', scale: 1.02, bulk: 0.96, speed: 370, power: 1.08,
+        style: 'mystic', magicFx: 'eldritch_gold', headStyle: 'hair_goatee', hasCape: true, weapon: 'mandala', specialType: 'eldritch_chakram', weather: 'cosmic',
+        powerDesc: 'Spinning Yellow-Orange Eldritch Mandalas & Eye of Agamotto',
+        awakenName: 'Supreme Sorcerer', ultName: 'Mirror Dimension Shatter',
+        quote: '"By the Hoary Hosts of Hoggoth, this ends now."',
+        skin1: { name: 'SANCTUM', body: '#1e3a8a', armor: '#b45309', accent: '#f59e0b', cape: '#991b1b', mask: '#e6b89c', eyes: '#fbbf24' },
+        skin2: { name: 'DEFENDER', body: '#111827', armor: '#dc2626', accent: '#fb923c', cape: '#7f1d1d', mask: '#e6b89c', eyes: '#f59e0b' },
+        awaken: { name: 'SUPREME', body: '#0f172a', armor: '#f59e0b', accent: '#fde047', cape: '#7f1d1d', mask: '#e6b89c', eyes: '#fef08a' }
+      },
+      {
+        id: 'spider', name: 'SPIDER', title: 'NEW YORK GUARDIAN', scale: 0.96, bulk: 0.88, speed: 440, power: 0.96,
+        style: 'acrobat', magicFx: 'web', headStyle: 'spider_mask', hasCape: false, weapon: 'fist', specialType: 'web_shot', weather: 'none',
+        powerDesc: 'Web-Net Shot, Full Web Suit & Acrobat Air Combos',
+        awakenName: 'Iron-Spider', ultName: 'Maximum Spider Barrage',
+        quote: '"Hey tin-can, did you forget to oil that cape?"',
+        skin1: { name: 'CLASSIC', body: '#dc2626', armor: '#1d4ed8', accent: '#f8fafc', cape: '#dc2626', mask: '#dc2626', eyes: '#ffffff' },
+        skin2: { name: 'SYMBIOTE', body: '#09090b', armor: '#18181b', accent: '#e2e8f0', cape: '#09090b', mask: '#09090b', eyes: '#ffffff' },
+        awaken: { name: 'IRON-SPIDER', body: '#b91c1c', armor: '#fbbf24', accent: '#38bdf8', cape: '#fbbf24', mask: '#b91c1c', eyes: '#7dd3fc' }
+      },
+      {
+        id: 'hulk', name: 'HULK', title: 'GAMMA TITAN', scale: 1.24, bulk: 1.44, speed: 295, power: 1.22,
+        style: 'titan', magicFx: 'gamma', headStyle: 'hulk_brow', hasCape: false, weapon: 'fist', specialType: 'gamma_clap', weather: 'emerald',
+        powerDesc: 'Gamma Thunderclap Shockwave & Seismic Ground Smash',
+        awakenName: 'World Breaker Hulk', ultName: 'Gamma Cataclysm',
+        quote: '"HULK IS THE STRONGEST THERE IS!"',
+        skin1: { name: 'SAVAGE', body: '#15803d', armor: '#166534', shorts: '#6b21a8', accent: '#4ade80', cape: '#15803d', mask: '#15803d', eyes: '#86efac' },
+        skin2: { name: 'GLADIATOR', body: '#16a34a', armor: '#15803d', shorts: '#92400e', accent: '#22c55e', cape: '#7c2d12', mask: '#16a34a', eyes: '#4ade80' },
+        awaken: { name: 'WORLD BREAKER', body: '#22c55e', armor: '#15803d', shorts: '#581c87', accent: '#86efac', cape: '#4ade80', mask: '#22c55e', eyes: '#ffffff' }
+      },
+      {
+        id: 'loki', name: 'LOKI', title: 'TRICKSTER PRINCE', scale: 1.0, bulk: 0.94, speed: 395, power: 1.04,
+        style: 'mystic', magicFx: 'loki_teal', headStyle: 'horned_helm', hasCape: true, weapon: 'daggers', specialType: 'loki_daggers', weather: 'emerald',
+        powerDesc: 'Twin Emerald Daggers & S2 God of Stories Timeline Tendrils',
+        awakenName: 'God of Stories Loki', ultName: 'Multiverse Tree Convergence',
+        quote: '"Glorious purpose belongs only to me."',
+        skin1: { name: 'ASGARD', body: '#064e3b', armor: '#eab308', accent: '#14b8a6', cape: '#065f46', mask: '#e6b89c', eyes: '#2dd4bf' },
+        skin2: { name: 'CLASSIC', body: '#15803d', armor: '#fbbf24', accent: '#10b981', cape: '#14532d', mask: '#e6b89c', eyes: '#34d399' },
+        awaken: { name: 'GOD OF STORIES', body: '#022c22', armor: '#fbbf24', accent: '#10b981', cape: '#065f46', mask: '#e6b89c', eyes: '#6ee7b7' }
+      },
+      {
+        id: 'wanda', name: 'WANDA', title: 'SCARLET WITCH', scale: 0.97, bulk: 0.86, isFemale: true, speed: 375, power: 1.15,
+        style: 'mystic', magicFx: 'wanda_crimson', headStyle: 'scarlet_crown', hasCape: true, weapon: 'orb', specialType: 'chaos_orbs', weather: 'crimson',
+        powerDesc: 'Swirling Crimson Chaos Hex Orbs & Reality Shockwave',
+        awakenName: 'Darkhold Scarlet Witch', ultName: 'No More Reality',
+        quote: '"You break the rules and become a hero. I do it and become the enemy."',
+        skin1: { name: 'SCARLET', body: '#7f1d1d', armor: '#991b1b', accent: '#ff0033', cape: '#450a0a', mask: '#f1c2a5', eyes: '#ff0033' },
+        skin2: { name: 'SOKOVIA', body: '#991b1b', armor: '#1f2937', accent: '#ef4444', cape: '#7f1d1d', mask: '#f1c2a5', eyes: '#ff0033' },
+        awaken: { name: 'DARKHOLD', body: '#450a0a', armor: '#dc2626', accent: '#ff0033', cape: '#2a0404', mask: '#f1c2a5', eyes: '#ff1a4b' }
+      },
+      {
+        id: 'sentry', name: 'SENTRY', title: 'MILLION EXPLODING SUNS', scale: 1.07, bulk: 1.12, speed: 405, power: 1.18,
+        style: 'tech', magicFx: 'solar', headStyle: 'golden_hair', hasCape: true, weapon: 'orb', specialType: 'solar_or_void', weather: 'lightning',
+        powerDesc: 'Golden Solar Flare / Awakened The Void Shadow Tendrils',
+        awakenName: 'The Void', ultName: 'Abyss of a Million Suns',
+        quote: '"Stay back... before the Void wakes up."',
+        skin1: { name: 'THUNDERBOLTS', body: '#eab308', armor: '#1e3a8a', accent: '#fde047', cape: '#1e3a8a', mask: '#f1c2a5', eyes: '#fef08a' },
+        skin2: { name: 'DARK AVENGERS', body: '#ca8a04', armor: '#0f172a', accent: '#facc15', cape: '#0f172a', mask: '#f1c2a5', eyes: '#fde047' },
+        awaken: { name: 'THE VOID', body: '#050508', armor: '#020204', accent: '#ffffff', cape: '#020204', mask: '#030306', eyes: '#ffffff' }
+      },
+      {
+        id: 'magneto', name: 'MAGNETO', title: 'MASTER OF MAGNETISM', scale: 1.04, bulk: 1.02, speed: 350, power: 1.12,
+        style: 'mystic', magicFx: 'magnet', headStyle: 'mag_helm', hasCape: true, weapon: 'orb', specialType: 'steel_shards', weather: 'cosmic',
+        powerDesc: 'Levitating Steel Spike Barrage & Magnetic Crush',
+        awakenName: 'Omega Magneto', ultName: 'Polar Inversion',
+        quote: '"You wear a suit of metal against ME, Victor?"',
+        skin1: { name: 'CLASSIC', body: '#7f1d1d', armor: '#6b21a8', accent: '#c084fc', cape: '#581c87', mask: '#7f1d1d', eyes: '#e879f9' },
+        skin2: { name: 'OMEGA WHITE', body: '#f1f5f9', armor: '#475569', accent: '#e879f9', cape: '#cbd5e1', mask: '#e2e8f0', eyes: '#e879f9' },
+        awaken: { name: 'OMEGA KING', body: '#ffffff', armor: '#9333ea', accent: '#f0abfc', cape: '#e2e8f0', mask: '#f8fafc', eyes: '#ffffff' }
+      },
+      {
+        id: 'shangchi', name: 'SHANG-CHI', title: 'MASTER OF TEN RINGS', scale: 1.0, bulk: 0.96, speed: 430, power: 1.04,
+        style: 'weapon', magicFx: 'rings', headStyle: 'martial_hair', hasCape: false, weapon: 'rings', specialType: 'ten_rings', weather: 'fire',
+        powerDesc: 'Movie Dragon-Scale Suit & Spinning Golden Ten Rings Barrage',
+        awakenName: 'Golden Ten Rings Master', ultName: 'Dragon of Ta Lo',
+        quote: '"My rings do not miss."',
+        skin1: { name: 'TA LO SUIT', body: '#991b1b', armor: '#111827', accent: '#fbbf24', cape: '#991b1b', mask: '#e6b89c', eyes: '#fbbf24' },
+        skin2: { name: 'STREET', body: '#1f2937', armor: '#991b1b', accent: '#38bdf8', cape: '#1f2937', mask: '#e6b89c', eyes: '#7dd3fc' },
+        awaken: { name: 'GOLDEN RINGS', body: '#b91c1c', armor: '#fbbf24', accent: '#fde047', cape: '#fbbf24', mask: '#e6b89c', eyes: '#ffffff' }
+      },
+      {
+        id: 'sue', name: 'SUE STORM', title: 'INVISIBLE WOMAN', scale: 0.97, bulk: 0.85, isFemale: true, speed: 385, power: 1.04,
+        style: 'tech', magicFx: 'force', headStyle: 'golden_hair', hasCape: false, weapon: 'orb', specialType: 'force_bubble', weather: 'none',
+        powerDesc: 'Expanding Cyan Force-Field Crush Bubble & Psionic Shield',
+        awakenName: 'Force Overload', ultName: 'Psionic Crush Implosion',
+        quote: '"Underestimate me, and you won\'t even see what hits you."',
+        skin1: { name: 'FANTASTIC 4', body: '#1d4ed8', armor: '#f8fafc', accent: '#38bdf8', cape: '#1d4ed8', mask: '#f1c2a5', eyes: '#7dd3fc' },
+        skin2: { name: 'FUTURE FOUND.', body: '#f8fafc', armor: '#0f172a', accent: '#38bdf8', cape: '#f8fafc', mask: '#f1c2a5', eyes: '#38bdf8' },
+        awaken: { name: 'OVERLOAD', body: '#0284c7', armor: '#e0f2fe', accent: '#7dd3fc', cape: '#7dd3fc', mask: '#f1c2a5', eyes: '#ffffff' }
+      },
+      {
+        id: 'torch', name: 'HUMAN TORCH', title: 'FLAME ON!', scale: 1.0, bulk: 0.95, speed: 420, power: 1.06,
+        style: 'acrobat', magicFx: 'fire', headStyle: 'flame_head', hasCape: false, weapon: 'orb', specialType: 'flame_pillar', weather: 'fire',
+        powerDesc: 'Blazing Fireball & Erupting Flame Pillar',
+        awakenName: 'Supernova Mode', ultName: 'Nova Flame Detonation',
+        quote: '"Flame on! Hope that metal mask is heatproof, Doom!"',
+        skin1: { name: 'FLAME ON', body: '#ea580c', armor: '#facc15', accent: '#fb923c', cape: '#f97316', mask: '#f97316', eyes: '#fef08a' },
+        skin2: { name: 'FANTASTIC 4', body: '#1d4ed8', armor: '#f8fafc', accent: '#fb923c', cape: '#1d4ed8', mask: '#f97316', eyes: '#fde047' },
+        awaken: { name: 'SUPERNOVA', body: '#38bdf8', armor: '#e0f2fe', accent: '#7dd3fc', cape: '#7dd3fc', mask: '#e0f2fe', eyes: '#ffffff' }
+      },
+      {
+        id: 'reed', name: 'MR. FANTASTIC', title: 'SMARTEST MAN ALIVE', scale: 1.02, bulk: 0.94, speed: 380, power: 1.02,
+        style: 'acrobat', magicFx: 'elastic', headStyle: 'hair_goatee', hasCape: false, weapon: 'fist', specialType: 'elastic_whip', weather: 'none',
+        powerDesc: 'Super-Long Elastic Stretch Whip-Punch & Giant Fist Slam',
+        awakenName: 'Quantum Elastic', ultName: 'Multiverse Bridge Collapse',
+        quote: '"Your ego always blinded your brilliance, Victor."',
+        skin1: { name: 'FANTASTIC 4', body: '#1d4ed8', armor: '#f8fafc', accent: '#60a5fa', cape: '#1d4ed8', mask: '#e6b89c', eyes: '#93c5fd' },
+        skin2: { name: 'THE MAKER', body: '#0f172a', armor: '#38bdf8', accent: '#38bdf8', cape: '#0f172a', mask: '#cbd5e1', eyes: '#38bdf8' },
+        awaken: { name: 'QUANTUM', body: '#1e40af', armor: '#7dd3fc', accent: '#00f2ff', cape: '#38bdf8', mask: '#e6b89c', eyes: '#ffffff' }
+      },
+      {
+        id: 'thing', name: 'THE THING', title: 'EVER-LOVIN\' ROCK', scale: 1.2, bulk: 1.4, speed: 300, power: 1.18,
+        style: 'titan', magicFx: 'rock', headStyle: 'rock_head', hasCape: false, weapon: 'fist', specialType: 'rock_quake', weather: 'fire',
+        powerDesc: 'Dark-Brown Rocky Crag Armor & Ground-Shatter Quake Spikes',
+        awakenName: 'Clobberin\' Rage', ultName: 'Yancy Street Quake',
+        quote: '"It\'s Clobberin\' Time!"',
+        skin1: { name: 'CLASSIC', body: '#7c3f1d', armor: '#6b3416', shorts: '#1d4ed8', accent: '#f59e0b', cape: '#7c3f1d', mask: '#7c3f1d', eyes: '#38bdf8' },
+        skin2: { name: 'DARK CRAG', body: '#5c2d14', armor: '#4a230e', shorts: '#0f172a', accent: '#fb923c', cape: '#5c2d14', mask: '#5c2d14', eyes: '#38bdf8' },
+        awaken: { name: 'MOLTEN RAGE', body: '#6b2f10', armor: '#57240b', shorts: '#1e3a8a', accent: '#fde047', cape: '#f97316', mask: '#7c3f1d', eyes: '#fef08a' }
+      },
+      {
+        id: 'beyonder', name: 'THE BEYONDER', title: 'OMNIPOTENT ENTITY', scale: 1.12, bulk: 1.06, speed: 390, power: 1.22,
+        style: 'mystic', magicFx: 'omniverse', headStyle: 'cosmic_head', hasCape: true, weapon: 'orb', specialType: 'reality_rift', weather: 'cosmic',
+        powerDesc: 'Reality-Warp Rifts & Omniverse Cosmic Collapse',
+        awakenName: 'Omnipotent Ascendant', ultName: 'Collapse of the Multiverse',
+        quote: '"I am from beyond. Desire is all I need."',
+        skin1: { name: 'COSMIC', body: '#e2e8f0', armor: '#64748b', accent: '#38bdf8', cape: '#f8fafc', mask: '#f1f5f9', eyes: '#38bdf8' },
+        skin2: { name: 'SECRET WARS', body: '#f8fafc', armor: '#38bdf8', accent: '#7dd3fc', cape: '#e2e8f0', mask: '#e6b89c', eyes: '#ffffff' },
+        awaken: { name: 'ASCENDANT', body: '#ffffff', armor: '#38bdf8', accent: '#ffffff', cape: '#ffffff', mask: '#ffffff', eyes: '#38bdf8' }
+      }
+    ];
+
+    const ARENAS = [
+      { name: 'LATVERIA', skyTop: '#03120b', skyBot: '#0e3a25', rift: '#10b981', floor: '#07120e', pillar: '#0a1f17' },
+      { name: 'BATTLEWORLD', skyTop: '#16070d', skyBot: '#4c1120', rift: '#f97316', floor: '#14090c', pillar: '#220d14' },
+      { name: 'BIFROST', skyTop: '#060c1f', skyBot: '#1d356b', rift: '#38bdf8', floor: '#081024', pillar: '#101d3b' },
+      { name: 'OMNIVERSE', skyTop: '#0c051c', skyBot: '#311461', rift: '#e879f9', floor: '#0d071a', pillar: '#1d0e38' }
+    ];
+
+    const STORY_CHAPTERS = [
+      { act: 'ACT I', title: 'THE WEB OF NEW YORK', opp: 'spider', arena: 0, diff: 'rookie', x: 7, y: 66, desc: 'Victor tests his newly forged armor against New York\'s agile guardian.' },
+      { act: 'ACT I', title: 'SHATTERED GENIUS', opp: 'reed', arena: 0, diff: 'rookie', x: 16, y: 36, desc: 'Old rivalry ignites as Reed Richards attempts to stop Doom\'s crusade.' },
+      { act: 'ACT I', title: 'ARMOR VS SORCERY', opp: 'iron', arena: 1, diff: 'warrior', x: 24, y: 68, desc: 'Mark 85 technology collides with Latverian arcane steel.' },
+      { act: 'ACT I BOSS', title: 'THE MAN WHO BROKE TIME', opp: 'cap', arena: 1, diff: 'warrior', x: 33, y: 32, boss: true, desc: 'Doom confronts Captain America — the sentinel who triggered the incursion.' },
+      { act: 'ACT II', title: 'MASTER OF MAGNETISM', opp: 'magneto', arena: 1, diff: 'warrior', x: 43, y: 64, desc: 'Magneto tries to crush Doom inside his own metal armor.' },
+      { act: 'ACT II BOSS', title: 'SANCTUM FALLS', opp: 'strange', arena: 3, diff: 'warrior', x: 52, y: 28, boss: true, desc: 'Doom defeats the Sorcerer Supreme to seize mystic dominance.' },
+      { act: 'ACT III BOSS', title: 'GOD OF STORIES', opp: 'loki', arena: 2, diff: 'doomsday', x: 63, y: 62, boss: true, desc: 'Defeat Loki to absorb the emerald timelines and ascend to Multiversal power.' },
+      { act: 'ACT IV', title: 'THE MILLION SUNS', opp: 'sentry', arena: 2, diff: 'doomsday', x: 73, y: 30, desc: 'Earth\'s golden god stands between Doom and the divine throne.' },
+      { act: 'ACT IV BOSS', title: 'WRATH OF ASGARD', opp: 'thor', arena: 2, diff: 'doomsday', x: 83, y: 64, boss: true, desc: 'Rune King Thor brings the full Odinforce tempest against Doom.' },
+      { act: 'FINAL ACT', title: 'GOD EMPEROR ASCENSION', opp: 'beyonder', arena: 3, diff: 'doomsday', x: 93, y: 36, boss: true, desc: 'Shatter The Beyonder to claim omnipotence and become GOD EMPEROR DOOM.' }
+    ];
+
+    const PROLOGUE_SCENES = [
+      { tag: 'PROLOGUE • SHOT 1', speaker: 'NARRATOR', text: 'Once, Victor Von Doom lived in peace. No throne, no armor—only a quiet twilight with the family he loved.' },
+      { tag: 'PROLOGUE • SHOT 2', speaker: 'NARRATOR', text: 'Then the sky tore open. A Multiversal Incursion shattered the heavens, and Captain America stepped through the rift.' },
+      { tag: 'PROLOGUE • SHOT 3', speaker: 'VICTOR', text: 'Their reckless war consumed everything I loved in blinding fire! In the ashes, Victor died...' },
+      { tag: 'PROLOGUE • SHOT 4', speaker: 'DOCTOR DOOM', text: 'From emerald flame and unbreakable steel, DOOM was forged. Heroes, sorcerers, gods—all will kneel!' }
+    ];
+
+    const RIVAL_DIALOGUES = {
+      doom_cap: { speaker: 'DOOM', line: '"Your incursion took everything from me, Captain. Today, Doom collects his debt."' },
+      doom_iron: { speaker: 'IRON', line: '"Nice tin mask, Victor. Let\'s see how it holds up against Mark 85."' },
+      doom_reed: { speaker: 'DOOM', line: '"Still lecturing from your ivory tower, Richards? Watch reality bend to MY will!"' },
+      doom_strange: { speaker: 'STRANGE', line: '"Dark magic has a price, Victor. You cannot wield what you do not respect."' },
+      doom_loki: { speaker: 'LOKI', line: '"You seek my timelines, mortal? A king does not share his throne."' },
+      doom_thor: { speaker: 'THOR', line: '"By Mjolnir\'s might, your tyranny ends beneath the Bifrost, Doom!"' },
+      doom_beyonder: { speaker: 'THE BEYONDER', line: '"An insect daring to challenge infinity? Amusing. Show me your fury."' }
+    };
+
+    // =========================================================================
+    // 3. CUSTOM-DRAWN PORTRAIT GENERATOR (NO LETTERS — REAL MASK/FACE ART!)
+    // =========================================================================
+    const PORTRAITS = {};
+    function buildAllPortraits() {
+      for (const ch of ROSTER) {
+        const cv = document.createElement('canvas');
+        cv.width = 128; cv.height = 128;
+        const g = cv.getContext('2d');
+        const pal = ch.skin1;
+        const hs = ch.headStyle;
+
+        // Dramatic Rim-Lit Backdrop
+        const bg = g.createRadialGradient(64, 52, 8, 64, 64, 72);
+        bg.addColorStop(0, pal.accent + '66');
+        bg.addColorStop(0.65, '#0f172a');
+        bg.addColorStop(1, '#020617');
+        g.fillStyle = bg;
+        g.fillRect(0, 0, 128, 128);
+
+        // Shoulders silhouette
+        g.fillStyle = pal.body;
+        g.beginPath(); g.ellipse(64, 122, 48, 28, 0, Math.PI, Math.PI * 2); g.fill();
+
+        if (hs === 'hood_mask') {
+          // Draped emerald hood
+          g.fillStyle = pal.cape;
+          g.beginPath();
+          g.moveTo(20, 114);
+          g.quadraticCurveTo(20, 22, 64, 12);
+          g.quadraticCurveTo(108, 22, 108, 114);
+          g.closePath(); g.fill();
+          // Inner hood shadow
+          g.fillStyle = '#03060a';
+          g.beginPath(); g.ellipse(64, 58, 30, 35, 0, 0, Math.PI * 2); g.fill();
+          // Sculpted Metallic Doom Faceplate
+          const mg = g.createLinearGradient(40, 36, 88, 86);
+          mg.addColorStop(0, '#f1f5f9'); mg.addColorStop(0.5, pal.mask); mg.addColorStop(1, '#475569');
+          g.fillStyle = mg;
+          g.beginPath();
+          g.moveTo(41, 44); g.lineTo(64, 33); g.lineTo(87, 44);
+          g.lineTo(84, 68); g.lineTo(76, 84); g.lineTo(64, 90); g.lineTo(52, 84); g.lineTo(44, 68);
+          g.closePath(); g.fill();
+          // Brow ridge & nose ridge
+          g.strokeStyle = '#0f172a'; g.lineWidth = 2.2;
+          g.beginPath(); g.moveTo(43, 50); g.lineTo(64, 56); g.lineTo(85, 50); g.stroke();
+          g.beginPath(); g.moveTo(64, 34); g.lineTo(64, 68); g.stroke();
+          // Riveted mouth grille
+          g.fillStyle = '#1e293b'; g.fillRect(52, 72, 24, 9);
+          g.strokeStyle = '#94a3b8'; g.lineWidth = 1.5;
+          for (let gx = 56; gx <= 72; gx += 4) { g.beginPath(); g.moveTo(gx, 72); g.lineTo(gx, 81); g.stroke(); }
+          // Ornate cloak clasps + chain
+          g.fillStyle = pal.armor;
+          g.beginPath(); g.arc(36, 106, 9, 0, Math.PI * 2); g.arc(92, 106, 9, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = '#cbd5e1'; g.lineWidth = 2.5;
+          g.beginPath(); g.moveTo(44, 108); g.quadraticCurveTo(64, 118, 84, 108); g.stroke();
+        } else if (hs === 'iron_helm') {
+          // Sharp angular Mark 85 helmet
+          g.fillStyle = pal.body;
+          g.beginPath();
+          g.moveTo(42, 24); g.lineTo(86, 24); g.lineTo(94, 52); g.lineTo(84, 84); g.lineTo(64, 94); g.lineTo(44, 84); g.lineTo(34, 52);
+          g.closePath(); g.fill();
+          g.fillStyle = pal.mask;
+          g.beginPath();
+          g.moveTo(46, 30); g.lineTo(58, 30); g.lineTo(64, 40); g.lineTo(70, 30); g.lineTo(82, 30);
+          g.lineTo(86, 56); g.lineTo(78, 80); g.lineTo(64, 88); g.lineTo(50, 80); g.lineTo(42, 56);
+          g.closePath(); g.fill();
+          g.strokeStyle = '#7f1d1d'; g.lineWidth = 2.4;
+          g.beginPath(); g.moveTo(48, 72); g.lineTo(64, 75); g.lineTo(80, 72); g.stroke();
+        } else if (hs === 'cap_helm') {
+          // Open lower jaw & lips area + blue helmet with A & chinstrap
+          g.fillStyle = '#e6b89c';
+          g.beginPath(); g.ellipse(64, 67, 23, 27, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = pal.body;
+          g.beginPath();
+          g.arc(64, 52, 29, Math.PI, Math.PI * 2);
+          g.lineTo(93, 66); g.lineTo(82, 66); g.lineTo(80, 56); g.lineTo(48, 56); g.lineTo(46, 66); g.lineTo(35, 66);
+          g.closePath(); g.fill();
+          // Chinstrap & mouth line
+          g.strokeStyle = '#451a03'; g.lineWidth = 2.5;
+          g.beginPath(); g.moveTo(42, 66); g.quadraticCurveTo(64, 96, 86, 66); g.stroke();
+          g.strokeStyle = '#9a6448'; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(56, 77); g.lineTo(72, 77); g.stroke();
+          g.fillStyle = '#f8fafc'; g.font = '900 18px Orbitron, sans-serif'; g.textAlign = 'center';
+          g.fillText('A', 64, 47);
+        } else if (hs === 'spider_mask') {
+          g.fillStyle = pal.mask;
+          g.beginPath(); g.ellipse(64, 58, 28, 34, 0, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 1.6;
+          for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+            g.beginPath(); g.moveTo(64, 56); g.lineTo(64 + Math.cos(a) * 32, 56 + Math.sin(a) * 36); g.stroke();
+          }
+          g.beginPath(); g.ellipse(64, 58, 16, 20, 0, 0, Math.PI * 2); g.stroke();
+          // Iconic White Spider Lenses
+          g.fillStyle = '#09090b';
+          g.beginPath(); g.moveTo(41, 50); g.lineTo(59, 57); g.lineTo(47, 65); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(87, 50); g.lineTo(69, 57); g.lineTo(81, 65); g.closePath(); g.fill();
+          g.fillStyle = pal.eyes;
+          g.beginPath(); g.moveTo(44, 52); g.lineTo(56, 57); g.lineTo(48, 62); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(84, 52); g.lineTo(72, 57); g.lineTo(80, 62); g.closePath(); g.fill();
+        } else if (hs === 'horned_helm') {
+          g.fillStyle = pal.mask;
+          g.beginPath(); g.ellipse(64, 64, 23, 29, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = pal.armor;
+          g.beginPath(); g.arc(64, 48, 27, Math.PI, Math.PI * 2); g.fill();
+          // Sharp curved Asgardian horns
+          g.strokeStyle = pal.armor; g.lineWidth = 6.5; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(45, 42); g.bezierCurveTo(20, 32, 18, 12, 48, 8); g.stroke();
+          g.beginPath(); g.moveTo(83, 42); g.bezierCurveTo(108, 32, 110, 12, 80, 8); g.stroke();
+        } else if (hs === 'scarlet_crown') {
+          g.fillStyle = '#3b1c12';
+          g.beginPath(); g.ellipse(64, 62, 34, 40, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = pal.mask;
+          g.beginPath(); g.ellipse(64, 64, 23, 28, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#dc2626';
+          g.beginPath(); g.moveTo(40, 48); g.lineTo(48, 24); g.lineTo(64, 42); g.lineTo(80, 24); g.lineTo(88, 48); g.lineTo(64, 44); g.closePath(); g.fill();
+        } else if (hs === 'mag_helm') {
+          g.fillStyle = '#e6b89c';
+          g.beginPath(); g.ellipse(64, 64, 22, 27, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = pal.mask;
+          g.beginPath(); g.arc(64, 56, 30, Math.PI * 0.85, Math.PI * 2.15); g.lineTo(88, 82); g.lineTo(76, 82); g.lineTo(74, 52); g.lineTo(54, 52); g.lineTo(52, 82); g.lineTo(40, 82); g.closePath(); g.fill();
+        } else {
+          // Humanoid / Titan / Cosmic / Flame Face
+          const isFlame = hs === 'flame_head';
+          const isRock = hs === 'rock_head';
+          const isHulk = hs === 'hulk_brow';
+          const isCosmic = hs === 'cosmic_head';
+          if (isCosmic) {
+            // Beyonder high cosmic collar & radiant starlight halo
+            g.fillStyle = '#cbd5e1';
+            g.beginPath(); g.moveTo(22, 110); g.lineTo(36, 46); g.lineTo(92, 46); g.lineTo(106, 110); g.closePath(); g.fill();
+          }
+          g.fillStyle = pal.mask;
+          g.beginPath(); g.ellipse(64, 62, isHulk || isRock ? 30 : 24, isHulk || isRock ? 32 : 29, 0, 0, Math.PI * 2); g.fill();
+          if (isFlame) {
+            g.fillStyle = '#facc15';
+            g.beginPath(); g.moveTo(38, 46); g.lineTo(48, 12); g.lineTo(64, 30); g.lineTo(78, 10); g.lineTo(90, 46); g.closePath(); g.fill();
+          } else if (hs === 'bearded_god' || hs === 'golden_hair') {
+            g.fillStyle = ch.id === 'sue' ? '#fde047' : (ch.id === 'sentry' ? '#facc15' : '#d97706');
+            g.beginPath(); g.arc(64, 44, 28, Math.PI * 0.92, Math.PI * 2.08); g.fill();
+            if (ch.id === 'sue') {
+              g.fillRect(36, 44, 10, 46); g.fillRect(82, 44, 10, 46);
+            }
+            if (hs === 'bearded_god') {
+              g.fillStyle = '#b45309';
+              g.beginPath(); g.arc(64, 72, 24, 0, Math.PI); g.fill();
+            }
+          } else if (hs === 'hair_goatee' || hs === 'martial_hair' || isHulk) {
+            g.fillStyle = '#0f172a';
+            g.beginPath(); g.arc(64, 42, isHulk ? 31 : 26, Math.PI, Math.PI * 2); g.fill();
+            if (hs === 'hair_goatee') {
+              g.fillRect(58, 78, 12, 10);
+            }
+          } else if (isCosmic) {
+            g.fillStyle = '#e2e8f0';
+            g.beginPath(); g.arc(64, 42, 26, Math.PI, Math.PI * 2); g.fill();
+            g.strokeStyle = '#38bdf8'; g.lineWidth = 2;
+            g.beginPath(); g.moveTo(64, 26); g.lineTo(64, 44); g.stroke();
+          }
+          if (isRock) {
+            g.strokeStyle = '#2d1206'; g.lineWidth = 2.6;
+            g.beginPath();
+            g.moveTo(38, 48); g.lineTo(58, 52); g.lineTo(74, 47); g.lineTo(90, 51);
+            g.moveTo(64, 30); g.lineTo(60, 52); g.lineTo(66, 72);
+            g.moveTo(45, 70); g.lineTo(84, 72);
+            g.moveTo(48, 36); g.lineTo(54, 50); g.moveTo(78, 36); g.lineTo(72, 48);
+            g.stroke();
+          }
+        }
+
+        // Glowing eyes on portrait (skip Spider-Man since lenses are already drawn)
+        if (hs !== 'spider_mask') {
+          g.fillStyle = pal.eyes;
+          g.shadowColor = pal.eyes; g.shadowBlur = 10;
+          g.fillRect(48, 54, 11, 5);
+          g.fillRect(69, 54, 11, 5);
+          g.shadowBlur = 0;
+        }
+
+        // Crisp rim border
+        g.strokeStyle = pal.accent + 'aa'; g.lineWidth = 3;
+        g.strokeRect(2, 2, 124, 124);
+        PORTRAITS[ch.id] = cv.toDataURL();
+      }
+    }
+
+    // =========================================================================
+    // 4. SHADOW FIGHT 2.5D COMBAT ENGINE & FIGHTER CLASS
+    // =========================================================================
+    const MOVES = {
+      strike1:  { dmg: 9,  reach: 112, dur: 0.28, hitAt: 0.11, knock: 130, lift: 0,    meter: 9  },
+      strike2:  { dmg: 11, reach: 118, dur: 0.30, hitAt: 0.12, knock: 155, lift: 0,    meter: 11 },
+      strike3:  { dmg: 16, reach: 128, dur: 0.42, hitAt: 0.18, knock: 290, lift: -170, meter: 15 },
+      heavy:    { dmg: 18, reach: 132, dur: 0.46, hitAt: 0.20, knock: 320, lift: -195, meter: 16 },
+      uppercut: { dmg: 15, reach: 108, dur: 0.42, hitAt: 0.16, knock: 160, lift: -360, meter: 14 },
+      kick:     { dmg: 12, reach: 122, dur: 0.34, hitAt: 0.14, knock: 210, lift: -60,  meter: 11 },
+      sweep:    { dmg: 13, reach: 126, dur: 0.40, hitAt: 0.17, knock: 140, lift: -220, meter: 12 },
+      airkick:  { dmg: 14, reach: 120, dur: 0.36, hitAt: 0.14, knock: 220, lift: -110, meter: 12 },
+      power:    { dmg: 18, reach: 145, dur: 0.46, hitAt: 0.20, knock: 260, lift: -140, meter: 14 },
+      ultimate: { dmg: 38, reach: 200, dur: 0.72, hitAt: 0.30, knock: 420, lift: -250, meter: 0  }
+    };
+
+    class ShadowFighter {
+      constructor(data, slot, skinIdx, startX, facing, isCPU) {
+        this.data = data;
+        this.slot = slot;
+        this.skinIdx = skinIdx || 0;
+        this.isCPU = isCPU;
+        this.maxHp = Math.round(135 * (data.bulk >= 1.3 ? 1.15 : 1));
+        this.hp = this.maxHp;
+        this.hpLag = this.maxHp;
+        this.meter = currentMode === 'practice' ? 100 : 30;
+        this.awakened = false;
+        this.pal = { ...(this.skinIdx === 1 ? data.skin2 : data.skin1) };
+
+        this.x = startX; this.y = 0; this.vx = 0; this.vy = 0;
+        this.facing = facing;
+        this.state = 'idle';
+        this.moveKey = null;
+        this.stateTime = 0;
+        this.hitDone = false;
+        this.hitStun = 0;
+        this.invuln = 0;
+        this.powerCd = 0;
+        this.comboStep = 0;
+        this.comboWindow = 0;
+        this.comboCount = 0;
+        this.comboResetTimer = 0;
+        this.lastBackTap = 0;
+        this.aiTimer = 0.3;
+        this.aiPlan = 'approach';
+        this.animTime = Math.random() * 5;
+        this.slashArcs = [];
+        this.curPose = {
+          hipY: -96, torsoLean: 0.12,
+          fThigh: -0.35, fShin: 0.55,
+          bThigh: 0.35, bShin: 0.28,
+          fArm: -0.75, fFore: -1.15,
+          bArm: 0.25, bFore: -1.35,
+          armStretch: 1.0
+        };
+      }
+
+      resetForRound(startX, facing) {
+        this.hp = this.maxHp;
+        this.hpLag = this.maxHp;
+        this.x = startX; this.y = 0; this.vx = 0; this.vy = 0;
+        this.facing = facing;
+        this.state = 'idle'; this.moveKey = null;
+        this.hitStun = 0; this.invuln = 0; this.powerCd = 0;
+        this.comboStep = 0; this.comboCount = 0;
+        this.slashArcs = [];
+      }
+
+      triggerAwakening() {
+        if (this.awakened || this.meter < 50) return;
+        this.awakened = true;
+        this.meter = Math.max(0, this.meter - 50);
+        this.pal = { ...this.data.awaken };
+        this.invuln = 0.7;
+        cinematicZoom = 0.65; cinematicFocus = this;
+        addCamShake(14);
+        sfx.awaken(); voice.announce(`Awakening! ${this.data.awakenName}`);
+        triggerHaptic(60);
+        shiftWeatherByFighter(this.data.weather);
+        spawnSparks(this.x, -110, this.pal.accent, 32);
+        showBanner(this.data.awakenName, 'AWAKENING UNLEASHED!', 1300);
+        syncBattleHudNames();
+      }
+
+      startAttack(key) {
+        if (key === 'power' && this.powerCd > 0) return;
+        this.state = 'attack';
+        this.moveKey = key;
+        this.stateTime = 0;
+        this.hitDone = false;
+
+        if (key === 'strike1') { this.comboStep = 1; this.comboWindow = 0.58; this.vx = this.facing * 150; sfx.whoosh(false); }
+        else if (key === 'strike2') { this.comboStep = 2; this.comboWindow = 0.62; this.vx = this.facing * 200; sfx.whoosh(false); }
+        else if (key === 'strike3' || key === 'heavy') { this.comboStep = 0; this.vx = this.facing * 250; sfx.whoosh(true); }
+        else if (key === 'uppercut') { this.vy = -340; this.vx = this.facing * 160; sfx.whoosh(true); }
+        else if (key === 'kick' || key === 'sweep' || key === 'airkick') {
+          this.vx = this.facing * (key === 'sweep' ? 230 : 190);
+          sfx.whoosh(false);
+          if (key === 'sweep') spawnSparks(this.x + this.facing * 45, -8, '#94a3b8', 8);
+        } else if (key === 'power') {
+          this.powerCd = 1.45; this.vx = 0;
+          if (this.data.id === 'iron') { this.vy = -280; cinematicZoom = 0.48; cinematicFocus = this; }
+          if (this.data.specialType === 'hammer_thunder') sfx.thunder(); else sfx.beam();
+        } else if (key === 'ultimate') {
+          this.meter = 0; this.invuln = 1.1; this.vx = 0;
+          if (['iron', 'sentry', 'torch'].includes(this.data.id)) this.vy = -340;
+          cinematicZoom = 0.85; cinematicFocus = this;
+          sfx.ult(); voice.announce(this.data.ultName); triggerHaptic(80); addCamShake(16);
+          showBanner(this.data.ultName, `${this.data.name} — DOOMSDAY ART`, 1400);
+          spawnSparks(this.x, -110, this.pal.accent, 36);
+        }
+      }
+
+      executeHitbox(opp, m) {
+        const mult = this.data.power * (this.awakened ? 1.25 : 1);
+        const dmg = Math.round(m.dmg * mult);
+        const reach = m.reach * this.data.scale * (this.data.id === 'reed' ? 1.45 : 1);
+
+        // Glowing Slash Trail for crisp attack visibility
+        this.slashArcs.push({
+          x: this.x + this.facing * 35,
+          y: this.y - (this.moveKey === 'sweep' ? 28 : 108),
+          r: this.moveKey === 'ultimate' ? 95 : 58,
+          facing: this.facing,
+          color: this.pal.accent,
+          life: 0.22, maxLife: 0.22
+        });
+
+        // Ranged / Unique Signature Special & Ultimate Moves (NO GENERIC BEAM FOR EVERYONE!)
+        if (this.moveKey === 'power' || this.moveKey === 'ultimate') {
+          const isUlt = this.moveKey === 'ultimate';
+          const sp = this.data.specialType;
+
+          if (isUlt) {
+            projectiles.push({
+              owner: this, type: 'ultimate',
+              x: this.x + this.facing * 72, y: this.y - 108,
+              vx: this.facing * 860, dmg, color: this.pal.accent, life: 1.15, hit: false
+            });
+            return;
+          }
+
+          if (sp === 'elastic_whip') {
+            const dist = Math.abs(opp.x - this.x);
+            if (dist <= 270 && (opp.x - this.x) * this.facing >= -20) {
+              opp.receiveHit(this, dmg, 290, -140, 14, true);
+            }
+            spawnSparks(this.x + this.facing * 185, this.y - 105, this.pal.accent, 14);
+            return;
+          }
+
+          if (sp === 'gamma_clap') {
+            addCamShake(16); addFloorCrack(this.x + this.facing * 90);
+            projectiles.push({
+              owner: this, type: 'gamma_clap',
+              x: this.x + this.facing * 65, y: this.y - 105,
+              vx: this.facing * 520, dmg, color: this.pal.accent, life: 0.65, hit: false
+            });
+            return;
+          }
+
+          if (sp === 'rock_quake') {
+            addCamShake(18); addFloorCrack(this.x + this.facing * 80); addFloorCrack(opp.x);
+            projectiles.push({
+              owner: this, type: 'rock_quake',
+              x: this.x + this.facing * 70, y: -14,
+              vx: this.facing * 560, dmg, color: '#9a4f26', life: 0.85, hit: false
+            });
+            return;
+          }
+
+          if (sp === 'shield' || sp === 'hammer_thunder') {
+            projectiles.push({
+              owner: this, type: sp === 'shield' ? 'shield' : 'hammer_throw',
+              x: this.x + this.facing * 60, y: this.y - 108,
+              vx: this.facing * 720, dmg, color: this.pal.accent, life: 1.1, returning: false, hit: false
+            });
+            if (sp === 'hammer_thunder') {
+              projectiles.push({
+                owner: this, type: 'thunder',
+                x: opp.x, y: -108, vx: 0, dmg: Math.round(dmg * 0.65), color: '#7dd3fc', life: 0.42, hit: false
+              });
+            }
+            return;
+          }
+
+          if (sp === 'solar_or_void') {
+            if (this.awakened) {
+              addCamShake(15);
+              projectiles.push({
+                owner: this, type: 'void_tendrils',
+                x: opp.x, y: -20, vx: 0, dmg, color: '#050508', life: 0.65, hit: false
+              });
+            } else {
+              projectiles.push({
+                owner: this, type: 'solar_flare',
+                x: this.x + this.facing * 72, y: this.y - 108,
+                vx: this.facing * 760, dmg, color: '#fde047', life: 0.95, hit: false
+              });
+            }
+            return;
+          }
+
+          if (sp === 'force_bubble' || sp === 'reality_rift' || sp === 'flame_pillar') {
+            projectiles.push({
+              owner: this, type: sp,
+              x: opp.x, y: sp === 'flame_pillar' ? -20 : opp.y - 95,
+              vx: 0, dmg, color: this.pal.accent, life: 0.62, hit: false
+            });
+            return;
+          }
+
+          if (sp === 'steel_shards' || sp === 'ten_rings' || sp === 'loki_daggers') {
+            const count = sp === 'loki_daggers' && !this.awakened ? 2 : 3;
+            const pType = (sp === 'loki_daggers' && this.awakened) ? 'timeline_tendril' : sp;
+            for (let k = 0; k < count; k++) {
+              projectiles.push({
+                owner: this, type: pType,
+                x: this.x + this.facing * (55 + k * 28), y: this.y - 122 + k * 18,
+                vx: this.facing * (720 + k * 55), dmg: Math.round(dmg / count) + 3,
+                color: this.pal.accent, life: 1.0, hit: false
+              });
+            }
+            return;
+          }
+
+          projectiles.push({
+            owner: this, type: sp,
+            x: this.x + this.facing * 68, y: this.y - 108,
+            vx: this.facing * (sp === 'web_shot' ? 840 : 690),
+            dmg, color: this.pal.accent, life: 1.15, hit: false
+          });
+          return;
+        }
+
+        // Melee Hit Check
+        const dist = Math.abs(opp.x - this.x);
+        const facingOpp = (opp.x - this.x) * this.facing >= -25;
+        if (dist <= reach && facingOpp && Math.abs(opp.y - this.y) < 120) {
+          opp.receiveHit(this, dmg, m.knock, m.lift, m.meter, this.moveKey === 'strike3' || this.moveKey === 'heavy' || this.moveKey === 'ultimate');
+        }
+      }
+
+      update(dt, opp, inp) {
+        this.animTime += dt;
+        this.hpLag += (this.hp - this.hpLag) * Math.min(1, dt * 6);
+        if (this.invuln > 0) this.invuln -= dt;
+        if (this.powerCd > 0) this.powerCd -= dt;
+        if (this.comboWindow > 0) this.comboWindow -= dt; else this.comboStep = 0;
+        if (this.comboResetTimer > 0) {
+          this.comboResetTimer -= dt;
+          if (this.comboResetTimer <= 0) this.comboCount = 0;
+        }
+        if (currentMode === 'practice') {
+          this.hp = Math.min(this.maxHp, this.hp + dt * 28);
+          this.meter = 100;
+        }
+
+        for (let i = this.slashArcs.length - 1; i >= 0; i--) {
+          this.slashArcs[i].life -= dt;
+          if (this.slashArcs[i].life <= 0) this.slashArcs.splice(i, 1);
+        }
+
+        const tp = this.getTargetPose();
+        const blend = Math.min(1, dt * 19);
+        for (const k in this.curPose) {
+          this.curPose[k] += ((tp[k] !== undefined ? tp[k] : this.curPose[k]) - this.curPose[k]) * blend;
+        }
+
+        this.vy += 1550 * dt;
+        this.y += this.vy * dt;
+        if (this.y >= 0) { this.y = 0; this.vy = 0; }
+        this.x += this.vx * dt;
+        this.x = Math.max(-520, Math.min(520, this.x));
+
+        if (this.state !== 'attack' && this.state !== 'knockdown' && this.state !== 'victory') {
+          this.facing = opp.x >= this.x ? 1 : -1;
+        }
+
+        if (roundState !== 'active') {
+          this.vx *= 0.85;
+          if (this.state !== 'victory' && this.state !== 'knockdown') this.state = 'idle';
+          return;
+        }
+
+        if (this.state === 'hit' || this.state === 'block' || this.state === 'knockdown') {
+          this.hitStun -= dt;
+          this.vx *= Math.pow(0.08, dt);
+          if (this.hitStun <= 0 && this.y >= 0) this.state = 'idle';
+          return;
+        }
+
+        if (this.state === 'attack') {
+          this.stateTime += dt;
+          this.vx *= Math.pow(0.06, dt);
+          const m = MOVES[this.moveKey];
+          if (!this.hitDone && this.stateTime >= m.hitAt) {
+            this.hitDone = true;
+            this.executeHitbox(opp, m);
+          }
+          if (this.stateTime >= m.dur) {
+            this.state = 'idle';
+            this.moveKey = null;
+          }
+          return;
+        }
+
+        const moveX = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+        const movingBack = (moveX !== 0 && moveX !== this.facing);
+        if (movingBack && inp.justBack) this.lastBackTap = performance.now();
+
+        if (inp.ult) {
+          if (this.meter >= 100) { this.startAttack('ultimate'); return; }
+          else if (this.meter >= 50 && !this.awakened) { this.triggerAwakening(); return; }
+        }
+        if (inp.power) { this.startAttack('power'); return; }
+        if (inp.kick) {
+          if (this.y < -15) this.startAttack('airkick');
+          else if (inp.down) this.startAttack('sweep');
+          else this.startAttack('kick');
+          return;
+        }
+        if (inp.strike) {
+          const forwardHeld = (moveX === this.facing);
+          if (inp.up) this.startAttack('uppercut');
+          else if (forwardHeld && this.comboStep === 0) this.startAttack('heavy');
+          else if (this.comboStep === 0) this.startAttack('strike1');
+          else if (this.comboStep === 1) this.startAttack('strike2');
+          else this.startAttack('strike3');
+          return;
+        }
+
+        if (inp.up && this.y >= 0) {
+          this.vy = -640;
+          this.state = 'jump';
+          return;
+        }
+        if (inp.down && this.y >= 0) {
+          this.vx = 0;
+          this.state = 'crouch';
+          return;
+        }
+        if (moveX !== 0) {
+          this.vx = moveX * this.data.speed * (movingBack ? 0.78 : 1.0);
+          if (this.y >= 0) this.state = 'walk';
+        } else {
+          this.vx = 0;
+          if (this.y >= 0) this.state = 'idle';
+        }
+      }
+
+      receiveHit(att, dmg, knock, lift, meterGain, isHeavy) {
+        if (this.invuln > 0) return;
+
+        // SHADOW FIGHT AUTO-BLOCK: Idle or walking backward automatically blocks!
+        const canAutoBlock = (this.state === 'idle' || this.state === 'walk' || this.state === 'crouch' || this.state === 'block') && this.y >= 0;
+        if (canAutoBlock && att.moveKey !== 'ultimate') {
+          const justBacked = (performance.now() - this.lastBackTap) < 260;
+          if (justBacked && !this.isCPU) {
+            sfx.block(true); voice.announce('Perfect Parry!'); triggerHaptic(45);
+            hitStop = 0.13;
+            this.state = 'block'; this.hitStun = 0.12;
+            this.meter = Math.min(100, this.meter + 24);
+            att.state = 'hit'; att.hitStun = 0.42; att.vx = -att.facing * 240;
+            matchStats.parries++;
+            spawnSparks(this.x + this.facing * 35, this.y - 105, '#fbbf24', 24);
+            showBanner('PERFECT PARRY!', this.data.name, 750);
+            return;
+          } else {
+            const chip = Math.max(1, Math.round(dmg * 0.18));
+            this.hp = Math.max(1, this.hp - chip);
+            this.state = 'block';
+            this.hitStun = 0.18;
+            this.vx = att.facing * knock * 0.45;
+            this.meter = Math.min(100, this.meter + 6);
+            sfx.block(false);
+            spawnSparks(this.x + this.facing * 30, this.y - 105, '#7dd3fc', 10);
+            return;
+          }
+        }
+
+        this.hp = Math.max(0, this.hp - dmg);
+        att.meter = Math.min(100, att.meter + meterGain);
+        this.meter = Math.min(100, this.meter + Math.round(meterGain * 0.55));
+        att.comboCount++;
+        att.comboResetTimer = 1.6;
+        if (att.slot === 1 && att.comboCount > matchStats.maxCombo) matchStats.maxCombo = att.comboCount;
+
+        this.state = (isHeavy && lift < -180) ? 'knockdown' : 'hit';
+        this.hitStun = isHeavy ? 0.42 : 0.25;
+        this.vx = att.facing * knock;
+        if (lift < 0) this.vy = lift;
+
+        hitStop = isHeavy ? 0.085 : 0.04;
+        addCamShake(isHeavy ? 12 : 5);
+        if (isHeavy) addFloorCrack(this.x);
+        sfx.hit(isHeavy);
+        triggerHaptic(isHeavy ? 40 : 18);
+        spawnSparks(this.x, this.y - 105, att.pal.accent, isHeavy ? 22 : 12);
+
+        if (this.hp <= 0) triggerKO(att, this);
+      }
+
+      getTargetPose() {
+        const t = this.animTime;
+        const st = this.data.style || 'weapon';
+        let p = {
+          hipY: (st === 'mystic' ? -102 : -96) + Math.sin(t * 4.5) * (st === 'mystic' ? 5 : 3),
+          torsoLean: st === 'titan' ? 0.24 : (st === 'mystic' ? 0.04 : 0.14),
+          fThigh: -0.35, fShin: 0.55,
+          bThigh: 0.35,  bShin: 0.28,
+          fArm: st === 'mystic' ? -1.05 : -0.75 + Math.sin(t * 4.5) * 0.08,
+          fFore: st === 'mystic' ? -0.65 : -1.15,
+          bArm: st === 'titan' ? 0.45 : 0.25 - Math.sin(t * 4.5) * 0.08,
+          bFore: -1.35,
+          armStretch: 1.0
+        };
+
+        if (this.state === 'walk') {
+          const s = Math.sin(t * 11);
+          p.hipY = -95 + Math.abs(Math.cos(t * 11)) * 5;
+          p.torsoLean = 0.2;
+          p.fThigh = s * 0.55; p.fShin = Math.max(0.1, -s * 0.65 + 0.25);
+          p.bThigh = -s * 0.55; p.bShin = Math.max(0.1, s * 0.65 + 0.25);
+          p.fArm = -0.55 - s * 0.4; p.bArm = -0.15 + s * 0.4;
+        } else if (this.state === 'crouch') {
+          p.hipY = -62; p.torsoLean = 0.36;
+          p.fThigh = -1.15; p.fShin = 1.72; p.bThigh = -0.45; p.bShin = 1.38;
+        } else if (this.state === 'jump') {
+          p.hipY = -92; p.torsoLean = 0.2;
+          p.fThigh = -0.9; p.fShin = 1.35; p.bThigh = -0.25; p.bShin = 0.85;
+          p.fArm = -1.3; p.bArm = -0.6;
+        } else if (this.state === 'block') {
+          p.hipY = -90; p.torsoLean = -0.08;
+          p.fArm = -1.25; p.fFore = -1.45; p.bArm = -0.95; p.bFore = -1.35;
+        } else if (this.state === 'hit') {
+          p.hipY = -94; p.torsoLean = -0.42;
+          p.fArm = 0.4; p.fFore = -0.3; p.bArm = 0.7; p.bFore = -0.2;
+        } else if (this.state === 'knockdown') {
+          p.hipY = -36; p.torsoLean = -1.38;
+          p.fThigh = 0.25; p.fShin = 0.2; p.bThigh = 0.5; p.bShin = 0.2;
+          p.fArm = -0.8; p.fFore = -0.3; p.bArm = -1.1; p.bFore = -0.2;
+        } else if (this.state === 'victory') {
+          p.hipY = -98 + Math.sin(t * 3) * 3; p.torsoLean = -0.06;
+          p.fArm = -2.55; p.fFore = -0.25; p.bArm = 0.35; p.bFore = -0.55;
+        } else if (this.state === 'attack' && this.moveKey) {
+          const m = MOVES[this.moveKey];
+          const prog = Math.min(1, this.stateTime / m.dur);
+          const wind = prog < (m.hitAt / m.dur);
+          const isReed = this.data.id === 'reed';
+
+          if (this.moveKey === 'strike1') {
+            p.torsoLean = wind ? -0.14 : (st === 'mystic' ? 0.22 : 0.36);
+            p.fArm = wind ? 0.3 : -1.55; p.fFore = wind ? -1.4 : -0.05;
+            if (isReed && !wind) p.armStretch = 1.95;
+          } else if (this.moveKey === 'strike2') {
+            p.torsoLean = wind ? -0.1 : 0.42;
+            p.bArm = wind ? 0.55 : -1.58; p.bFore = wind ? -1.2 : -0.05;
+            p.fArm = st === 'mystic' ? -1.45 : 0.2;
+            if (isReed && !wind) p.armStretch = 2.15;
+          } else if (this.moveKey === 'strike3' || this.moveKey === 'heavy') {
+            if (st === 'titan') {
+              p.hipY = wind ? -104 : -78;
+              p.torsoLean = wind ? -0.32 : 0.65;
+              p.fArm = wind ? -2.75 : -0.95; p.fFore = wind ? -0.3 : -0.15;
+              p.bArm = wind ? -2.65 : -0.85; p.bFore = -0.15;
+            } else if (st === 'mystic') {
+              p.hipY = -104; p.torsoLean = wind ? -0.22 : 0.32;
+              p.fArm = wind ? 0.5 : -1.55; p.fFore = wind ? -1.5 : 0.0;
+              p.bArm = wind ? 0.4 : -1.45; p.bFore = wind ? -1.5 : 0.0;
+            } else {
+              p.torsoLean = wind ? -0.35 : 0.52;
+              p.fArm = wind ? -2.3 : -1.35; p.fFore = wind ? -0.7 : -0.1;
+              p.bArm = wind ? -2.1 : -1.15; p.bFore = -0.15;
+              if (isReed && !wind) p.armStretch = 2.35;
+            }
+          } else if (this.moveKey === 'uppercut') {
+            p.torsoLean = wind ? 0.35 : -0.22;
+            p.fArm = wind ? 0.45 : -2.6; p.fFore = wind ? -1.2 : -0.35;
+          } else if (this.moveKey === 'kick' || this.moveKey === 'airkick') {
+            if (this.moveKey === 'airkick' && this.data.id === 'doom') {
+              p.torsoLean = -0.28; p.fThigh = -0.85; p.fShin = 0.05; p.bThigh = -0.35; p.bShin = 1.25;
+            } else {
+              p.torsoLean = wind ? 0.15 : -0.34;
+              p.fThigh = wind ? -1.1 : -1.68; p.fShin = wind ? 1.5 : 0.06;
+              p.fArm = 0.35; p.bArm = -0.9;
+            }
+          } else if (this.moveKey === 'sweep') {
+            p.hipY = -44;
+            p.torsoLean = wind ? 0.25 : -0.38;
+            p.fThigh = wind ? -0.9 : -1.42;
+            p.fShin = wind ? 1.55 : 0.04;
+            p.bThigh = -0.65; p.bShin = 1.75;
+            p.bArm = wind ? 0.2 : 0.72; p.bFore = wind ? -0.9 : -0.05;
+            p.fArm = -0.85; p.fFore = -0.9;
+          } else {
+            p.hipY = (st === 'mystic' || st === 'tech') ? -108 : -96;
+            p.torsoLean = wind ? -0.25 : 0.22;
+            p.fArm = wind ? 0.4 : -1.52; p.fFore = wind ? -1.5 : -0.05;
+            p.bArm = wind ? 0.3 : -1.48; p.bFore = wind ? -1.5 : -0.05;
+            if (isReed && !wind) p.armStretch = 2.6;
+          }
+        }
+        return p;
+      }
+
+      draw(ctx, floorY, isReflection = false) {
+        const p = this.curPose;
+        const s = this.data.scale;
+        const b = this.data.bulk;
+        const pal = this.pal;
+
+        const drawLimb = (len, w1, w2, fill, rim) => {
+          ctx.fillStyle = fill;
+          ctx.beginPath();
+          ctx.moveTo(-w1 / 2, 0); ctx.lineTo(w1 / 2, 0);
+          ctx.lineTo(w2 / 2, len); ctx.lineTo(-w2 / 2, len);
+          ctx.closePath(); ctx.fill();
+          if (rim && !isReflection) {
+            ctx.strokeStyle = rim; ctx.lineWidth = 1.3; ctx.stroke();
+          }
+        };
+
+        ctx.save();
+        ctx.translate(this.x, floorY + (isReflection ? -this.y : this.y));
+        if (isReflection) {
+          ctx.scale(this.facing * s, -s * 0.45);
+          ctx.globalAlpha = 0.22;
+        } else {
+          ctx.fillStyle = 'rgba(0,0,0,0.52)';
+          ctx.beginPath(); ctx.ellipse(0, 4, 42 * b, 10, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.scale(this.facing * s, s);
+        }
+
+        // Awakened Aura, The Void Shadows & God of Stories Timelines
+        if (this.awakened && !isReflection) {
+          ctx.save();
+          if (this.data.id === 'sentry') {
+            const vg = ctx.createRadialGradient(0, p.hipY - 25, 10, 0, p.hipY - 25, 110);
+            vg.addColorStop(0, 'rgba(0,0,0,0.85)');
+            vg.addColorStop(0.65, 'rgba(15,15,25,0.45)');
+            vg.addColorStop(1, 'transparent');
+            ctx.fillStyle = vg;
+            ctx.beginPath(); ctx.arc(0, p.hipY - 25, 110, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#020205'; ctx.lineWidth = 4;
+            for (let v = 0; v < 4; v++) {
+              const sw = Math.sin(this.animTime * 7 + v * 1.6) * 26;
+              ctx.beginPath();
+              ctx.moveTo(-18 + v * 12, 8);
+              ctx.quadraticCurveTo(-30 + v * 16 + sw, -55, -24 + v * 18 - sw * 0.5, -125);
+              ctx.stroke();
+            }
+          } else {
+            const ag = ctx.createRadialGradient(0, p.hipY - 30, 12, 0, p.hipY - 30, 105);
+            ag.addColorStop(0, pal.accent + '55');
+            ag.addColorStop(1, 'transparent');
+            ctx.fillStyle = ag;
+            ctx.beginPath(); ctx.arc(0, p.hipY - 30, 105, 0, Math.PI * 2); ctx.fill();
+          }
+          if (this.data.id === 'loki') {
+            ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.4;
+            ctx.shadowColor = '#10b981'; ctx.shadowBlur = 14;
+            for (let sIdx = 0; sIdx < 4; sIdx++) {
+              const wy = -78 + sIdx * 24;
+              const wave = Math.sin(this.animTime * 6 + sIdx) * 18;
+              ctx.beginPath();
+              ctx.moveTo(-8, wy);
+              ctx.bezierCurveTo(-48, wy + wave, -78, wy - wave, -118, wy + wave * 0.6);
+              ctx.stroke();
+            }
+            ctx.shadowBlur = 0;
+          }
+          ctx.restore();
+        }
+
+        ctx.translate(0, p.hipY);
+
+        // 1. FLOWING CAPE (Grand Royal Robes for God of Stories Loki!)
+        if (this.data.hasCape) {
+          const isGodLoki = (this.data.id === 'loki' && this.awakened);
+          const flutter = Math.sin(this.animTime * 6) * (isGodLoki ? 22 : 14) + (this.vx * this.facing * -0.04);
+          ctx.fillStyle = pal.cape;
+          ctx.beginPath();
+          ctx.moveTo(-12 * b, -64);
+          if (isGodLoki) {
+            ctx.quadraticCurveTo(-72 * b + flutter * 0.5, -18, -90 * b + flutter, 84);
+            ctx.lineTo(-20 * b + flutter * 0.6, 88);
+            ctx.quadraticCurveTo(-24 * b, 10, -4 * b, -56);
+          } else {
+            ctx.quadraticCurveTo(-48 * b + flutter * 0.5, -10, -56 * b + flutter, 72);
+            ctx.lineTo(-22 * b + flutter * 0.7, 78);
+            ctx.quadraticCurveTo(-18 * b, 10, -4 * b, -56);
+          }
+          ctx.closePath(); ctx.fill();
+          if (isGodLoki && !isReflection) {
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.stroke();
+          }
+        }
+
+        // 2. BACK LEG
+        const isHulkOrThing = (this.data.id === 'hulk' || this.data.id === 'thing');
+        const thighCol = isHulkOrThing ? (pal.shorts || '#581c87') : pal.body;
+        const shinCol = isHulkOrThing ? pal.body : pal.armor;
+        ctx.save();
+        ctx.translate(-7 * b, 2);
+        ctx.rotate(p.bThigh);
+        drawLimb(46, 15 * b, 11 * b, thighCol, null);
+        if (isHulkOrThing) {
+          ctx.fillStyle = pal.body;
+          ctx.fillRect(-6 * b, 24, 12 * b, 22);
+        }
+        ctx.translate(0, 44);
+        ctx.rotate(p.bShin);
+        drawLimb(46, 11 * b, 8 * b, shinCol, null);
+        ctx.restore();
+
+        // 3. BACK ARM
+        ctx.save();
+        ctx.rotate(p.torsoLean);
+        ctx.translate(-9 * b, -58);
+        ctx.rotate(p.bArm);
+        drawLimb(36, 11 * b, 8.5 * b, pal.body, null);
+        ctx.translate(0, 34);
+        ctx.rotate(p.bFore);
+        drawLimb(34, 8.5 * b, 7 * b, isHulkOrThing ? pal.body : pal.armor, null);
+        ctx.restore();
+
+        // 4. FRONT LEG
+        ctx.save();
+        ctx.translate(7 * b, 2);
+        ctx.rotate(p.fThigh);
+        drawLimb(46, 16 * b, 11.5 * b, thighCol, isHulkOrThing ? null : pal.accent + '66');
+        if (isHulkOrThing) {
+          ctx.fillStyle = pal.body;
+          ctx.fillRect(-6.5 * b, 24, 13 * b, 22);
+        }
+        ctx.translate(0, 44);
+        ctx.rotate(p.fShin);
+        drawLimb(46, 11.5 * b, 8.5 * b, shinCol, isHulkOrThing ? null : pal.accent + '66');
+        ctx.restore();
+
+        // 5. TORSO & OFFICIAL SUIT DETAILS (With Athletic Female Hourglass Figure for Wanda & Sue!)
+        ctx.save();
+        ctx.rotate(p.torsoLean);
+        ctx.fillStyle = pal.body;
+        if (this.data.isFemale) {
+          // Contoured Athletic Female Superhero Silhouette (Slim shoulders, defined chest & hourglass waist)
+          ctx.beginPath();
+          ctx.moveTo(-15 * b, -62);
+          ctx.lineTo(15 * b, -62);
+          ctx.quadraticCurveTo(23 * b, -46, 17 * b, -36); // defined chest contour
+          ctx.quadraticCurveTo(10 * b, -22, 11 * b, -14); // slim hourglass waist
+          ctx.quadraticCurveTo(16 * b, -4, 15 * b, 5);    // athletic hip curve
+          ctx.lineTo(-14 * b, 5);
+          ctx.quadraticCurveTo(-14 * b, -6, -10 * b, -16);
+          ctx.quadraticCurveTo(-16 * b, -38, -15 * b, -62);
+          ctx.closePath(); ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(-21 * b, -64); ctx.lineTo(22 * b, -64);
+          ctx.lineTo(15 * b, 4); ctx.lineTo(-15 * b, 4);
+          ctx.closePath(); ctx.fill();
+        }
+        if (!isReflection) {
+          ctx.strokeStyle = isHulkOrThing ? 'rgba(0,0,0,0.45)' : pal.accent + '88';
+          ctx.lineWidth = 1.6; ctx.stroke();
+        }
+
+        // Utility Belt / Trunks & Suit Details
+        ctx.fillStyle = isHulkOrThing ? (pal.shorts || '#581c87') : pal.armor;
+        ctx.fillRect((this.data.isFemale ? -14 : -17) * b, -6, (this.data.isFemale ? 28 : 34) * b, 9);
+        if (this.data.id === 'hulk' && !isReflection) {
+          // Pure muscular green pecs, abs & veins
+          ctx.strokeStyle = '#064e3b'; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-14 * b, -42); ctx.quadraticCurveTo(0, -37, 16 * b, -42);
+          ctx.moveTo(2 * b, -62); ctx.lineTo(2 * b, -10);
+          ctx.moveTo(-9 * b, -29); ctx.lineTo(12 * b, -29);
+          ctx.moveTo(-8 * b, -18); ctx.lineTo(11 * b, -18);
+          ctx.stroke();
+        } else if (this.data.id === 'thing' && !isReflection) {
+          // Dark brown interlocking rocky plates (tukde)
+          ctx.strokeStyle = '#2d1206'; ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-18 * b, -48); ctx.lineTo(-2 * b, -44); ctx.lineTo(18 * b, -50);
+          ctx.moveTo(-15 * b, -30); ctx.lineTo(4 * b, -34); ctx.lineTo(16 * b, -26);
+          ctx.moveTo(-13 * b, -15); ctx.lineTo(2 * b, -19); ctx.lineTo(14 * b, -13);
+          ctx.moveTo(-3 * b, -62); ctx.lineTo(-5 * b, -44); ctx.lineTo(3 * b, -34); ctx.lineTo(-1 * b, -18);
+          ctx.moveTo(9 * b, -60); ctx.lineTo(11 * b, -48); ctx.lineTo(6 * b, -32);
+          ctx.stroke();
+          // Rocky highlights on individual stone chunks
+          ctx.fillStyle = 'rgba(255, 190, 120, 0.14)';
+          ctx.fillRect(-14 * b, -58, 9 * b, 10);
+          ctx.fillRect(2 * b, -44, 10 * b, 11);
+          ctx.fillRect(-10 * b, -28, 10 * b, 9);
+        } else if (this.data.id === 'doom') {
+          // Quilted Latverian tunic + metallic clasps & chain
+          ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1;
+          for (let qy = -52; qy <= -14; qy += 10) {
+            ctx.beginPath(); ctx.moveTo(-14 * b, qy); ctx.lineTo(14 * b, qy); ctx.stroke();
+          }
+          ctx.fillStyle = pal.armor;
+          ctx.beginPath(); ctx.arc(-11 * b, -56, 5.5, 0, Math.PI * 2); ctx.arc(13 * b, -56, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-6 * b, -55); ctx.quadraticCurveTo(2 * b, -47, 8 * b, -55); ctx.stroke();
+        } else if (this.data.id === 'cap') {
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.arc(7 * b, -46, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(-12 * b, -62); ctx.lineTo(-10 * b, -6); ctx.moveTo(14 * b, -62); ctx.lineTo(12 * b, -6); ctx.stroke();
+        } else if (this.data.id === 'spider') {
+          // Refined Red & Deep-Blue Spider-Man Suit Paneling + Web Lines + Chest Spider
+          ctx.fillStyle = pal.armor; // deep blue side panels
+          ctx.fillRect(-19 * b, -48, 8 * b, 44);
+          ctx.strokeStyle = 'rgba(0,0,0,0.42)'; ctx.lineWidth = 1.1;
+          for (let wy = -56; wy <= -14; wy += 9) {
+            ctx.beginPath(); ctx.moveTo(-12 * b, wy); ctx.lineTo(18 * b, wy); ctx.stroke();
+          }
+          ctx.beginPath(); ctx.moveTo(4 * b, -62); ctx.lineTo(4 * b, -6); ctx.stroke();
+          ctx.fillStyle = '#09090b';
+          ctx.beginPath(); ctx.ellipse(8 * b, -44, 5, 7, 0, 0, Math.PI * 2); ctx.fill();
+        } else if (this.data.id === 'shangchi') {
+          // Movie-accurate Red & Black Dragon-Scale Martial Tunic + Golden Trim
+          ctx.fillStyle = '#111827';
+          ctx.fillRect(-19 * b, -62, 10 * b, 58);
+          ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-8 * b, -62); ctx.lineTo(14 * b, -46); ctx.lineTo(10 * b, -6); ctx.stroke();
+          ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1;
+          for (let sy = -52; sy <= -16; sy += 9) {
+            ctx.beginPath(); ctx.moveTo(-6 * b, sy); ctx.lineTo(16 * b, sy); ctx.stroke();
+          }
+        } else if (this.data.id === 'sentry' && !this.awakened) {
+          // Movie-accurate Thunderbolts Golden Suit + Navy Trim & Golden 'S' Belt Buckle
+          ctx.fillStyle = '#1e3a8a';
+          ctx.fillRect(-18 * b, -62, 8 * b, 24);
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(4 * b, -2, 7.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#1e3a8a'; ctx.font = '900 10px Orbitron, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('S', 4 * b, 1.5);
+        } else if (this.data.id === 'beyonder') {
+          // Sleek Cosmic Collar & Chest Starlight Core
+          ctx.fillStyle = '#cbd5e1';
+          ctx.beginPath(); ctx.moveTo(-22 * b, -64); ctx.lineTo(-26 * b, -84); ctx.lineTo(-8 * b, -64); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#38bdf8'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 12;
+          ctx.beginPath(); ctx.moveTo(6 * b, -54); ctx.lineTo(14 * b, -44); ctx.lineTo(6 * b, -34); ctx.lineTo(-2 * b, -44); ctx.closePath(); ctx.fill();
+          ctx.shadowBlur = 0;
+        } else if (this.data.id === 'strange') {
+          ctx.fillStyle = '#f59e0b'; ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 10;
+          ctx.beginPath(); ctx.arc(7 * b, -48, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0;
+        } else if (this.data.id === 'thor') {
+          ctx.fillStyle = '#cbd5e1';
+          for (let r = 0; r < 3; r++) {
+            ctx.beginPath(); ctx.arc(-4 * b, -52 + r * 14, 3.8, 0, Math.PI * 2); ctx.arc(10 * b, -52 + r * 14, 3.8, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (this.data.id === 'iron') {
+          ctx.fillStyle = pal.accent; ctx.shadowColor = pal.accent; ctx.shadowBlur = 14;
+          ctx.beginPath(); ctx.arc(9 * b, -45, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0;
+        } else if (['reed', 'sue', 'torch'].includes(this.data.id)) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.arc(8 * b, -45, 7.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#1d4ed8'; ctx.font = '900 10px Orbitron, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('4', 8 * b, -41.5);
+        }
+
+        // HEAD & ICONIC SILHOUETTE
+        ctx.save();
+        ctx.translate(2, -84);
+        const hs = this.data.headStyle;
+        if (hs === 'hood_mask') {
+          // Pointed Draped Doom Hood (replaces plain circle!)
+          ctx.fillStyle = pal.cape;
+          ctx.beginPath();
+          ctx.moveTo(-20, 14);
+          ctx.quadraticCurveTo(-24, -14, -4, -26);
+          ctx.lineTo(6, -24);
+          ctx.quadraticCurveTo(20, -14, 18, 12);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#03060a';
+          ctx.beginPath(); ctx.ellipse(4, 1, 13, 15, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = pal.mask;
+          ctx.beginPath();
+          ctx.moveTo(-3, -11); ctx.lineTo(8, -14); ctx.lineTo(16, -5);
+          ctx.lineTo(14, 12); ctx.lineTo(5, 16); ctx.lineTo(-4, 10);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(5, 6, 8, 5);
+        } else if (hs === 'iron_helm') {
+          // Sharp Angular Mark 85 Helmet (replaces plain circle!)
+          ctx.fillStyle = pal.body;
+          ctx.beginPath();
+          ctx.moveTo(-14, -17); ctx.lineTo(12, -17); ctx.lineTo(18, -3); ctx.lineTo(13, 15); ctx.lineTo(-8, 16); ctx.lineTo(-17, 2);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = pal.mask;
+          ctx.beginPath();
+          ctx.moveTo(-4, -13); ctx.lineTo(13, -13); ctx.lineTo(17, -1); ctx.lineTo(13, 13); ctx.lineTo(-2, 13);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.moveTo(2, 7); ctx.lineTo(14, 7); ctx.stroke();
+        } else if (hs === 'cap_helm') {
+          // Open Lower Jaw & Lips Area + Blue Cap Helmet with 'A'
+          ctx.fillStyle = '#e6b89c';
+          ctx.beginPath(); ctx.arc(0, 1, 15.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = pal.body;
+          ctx.beginPath();
+          ctx.arc(0, -1, 16.5, Math.PI * 0.92, Math.PI * 2.02);
+          ctx.lineTo(16, 2); ctx.lineTo(4, 2); ctx.lineTo(2, 15); ctx.lineTo(-15, 10);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(1, 2); ctx.lineTo(4, 15); ctx.stroke();
+          ctx.fillStyle = '#f8fafc'; ctx.font = '900 9px Orbitron, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('A', 6, -6);
+        } else if (hs === 'horned_helm' || hs === 'scarlet_crown') {
+          if (hs === 'scarlet_crown') {
+            const hWave = Math.sin(this.animTime * 5) * 4;
+            ctx.fillStyle = '#451a12';
+            ctx.beginPath();
+            ctx.moveTo(-14, -14); ctx.quadraticCurveTo(-24 + hWave, 10, -20 + hWave, 34);
+            ctx.lineTo(-4, 24); ctx.lineTo(-2, -14); ctx.closePath(); ctx.fill();
+          }
+          ctx.fillStyle = pal.mask;
+          ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+          if (hs === 'horned_helm') {
+            // Sharp Curved Asgardian Horns (HUGE when Awakened God of Stories Loki!)
+            const big = this.awakened ? 1.65 : 1.0;
+            ctx.fillStyle = pal.armor;
+            ctx.beginPath(); ctx.arc(0, -4, 16.5, Math.PI, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = pal.armor; ctx.lineWidth = this.awakened ? 5 : 3.8; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(2, -11); ctx.bezierCurveTo(14 * big, -14 * big, 22 * big, -28 * big, 6 * big, -30 * big); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-5, -11); ctx.bezierCurveTo(6 * big, -15 * big, 14 * big, -26 * big, -2 * big, -28 * big); ctx.stroke();
+          } else {
+            ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3.5;
+            ctx.beginPath(); ctx.moveTo(-2, -10); ctx.lineTo(8, -24); ctx.lineTo(14, -10); ctx.stroke();
+          }
+        } else {
+          // Flowing hair behind head for Sue Storm / Sentry / Thor
+          const isVoid = (this.data.id === 'sentry' && this.awakened);
+          if ((hs === 'golden_hair' || hs === 'bearded_god') && !isVoid) {
+            const hWave = Math.sin(this.animTime * 5.5) * 4;
+            ctx.fillStyle = this.data.id === 'sue' ? '#facc15' : (this.data.id === 'sentry' ? '#facc15' : '#d97706');
+            ctx.beginPath();
+            ctx.moveTo(-12, -16);
+            ctx.quadraticCurveTo(-26 + hWave, 6, -22 + hWave, this.data.id === 'sue' ? 36 : 20);
+            ctx.lineTo(-6, 20);
+            ctx.lineTo(-2, -14);
+            ctx.closePath(); ctx.fill();
+          }
+
+          ctx.fillStyle = pal.mask;
+          ctx.beginPath(); ctx.arc(0, 0, hs === 'hulk_brow' || hs === 'rock_head' ? 18 : 16.5, 0, Math.PI * 2); ctx.fill();
+
+          if (hs === 'golden_hair' && !isVoid) {
+            ctx.fillStyle = this.data.id === 'sue' ? '#fde047' : '#facc15';
+            ctx.beginPath();
+            ctx.arc(-1, -4, 17, Math.PI * 0.88, Math.PI * 2.08);
+            ctx.lineTo(13, -9); ctx.lineTo(3, -12); ctx.lineTo(-12, 4);
+            ctx.closePath(); ctx.fill();
+          } else if (hs === 'bearded_god') {
+            ctx.fillStyle = '#d97706';
+            ctx.beginPath(); ctx.arc(0, -4, 17, Math.PI, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#b45309';
+            ctx.beginPath(); ctx.arc(4, 7, 12, 0.1, Math.PI * 0.9); ctx.fill();
+          } else if (hs === 'hulk_brow') {
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath();
+            ctx.moveTo(-17, -6); ctx.lineTo(-14, -21); ctx.lineTo(-4, -18);
+            ctx.lineTo(4, -22); ctx.lineTo(14, -17); ctx.lineTo(17, -8);
+            ctx.lineTo(6, -11); ctx.lineTo(-8, -10);
+            ctx.closePath(); ctx.fill();
+          } else if (hs === 'rock_head') {
+            ctx.strokeStyle = '#2d1206'; ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(-15, -7); ctx.lineTo(16, -7);
+            ctx.moveTo(-2, -17); ctx.lineTo(0, -6);
+            ctx.moveTo(-10, 6); ctx.lineTo(12, 7);
+            ctx.stroke();
+          } else if (hs === 'hair_goatee' || hs === 'martial_hair') {
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath(); ctx.arc(-1, -4, 16.5, Math.PI * 0.92, Math.PI * 2.05); ctx.fill();
+            if (hs === 'hair_goatee') { ctx.fillRect(6, 9, 8, 6); }
+          } else if (hs === 'spider_mask') {
+            ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); ctx.moveTo(0, -14); ctx.lineTo(0, 14); ctx.stroke();
+            // Iconic angled white Spider-Man lenses in-game!
+            if (!isReflection) {
+              ctx.fillStyle = '#09090b';
+              ctx.beginPath(); ctx.moveTo(3, -8); ctx.lineTo(15, -4); ctx.lineTo(6, 2); ctx.closePath(); ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath(); ctx.moveTo(5, -6.5); ctx.lineTo(13, -3.5); ctx.lineTo(7, 0.5); ctx.closePath(); ctx.fill();
+            }
+          } else if (hs === 'flame_head') {
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.moveTo(-12, -8); ctx.lineTo(0, -28); ctx.lineTo(12, -8); ctx.closePath(); ctx.fill();
+          } else if (hs === 'cosmic_head') {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath(); ctx.arc(-1, -4, 16.5, Math.PI, Math.PI * 2); ctx.fill();
+          }
+        }
+        if (!isReflection && hs !== 'spider_mask') {
+          ctx.fillStyle = pal.eyes; ctx.shadowColor = pal.eyes; ctx.shadowBlur = this.data.id === 'sentry' && this.awakened ? 16 : 8;
+          ctx.fillRect(6, -5, 7, 3.4);
+          ctx.shadowBlur = 0;
+        }
+        ctx.restore();
+
+        // 6. FRONT ARM + SIGNATURE WEAPON (supports Reed's Elastic Stretch!)
+        ctx.save();
+        ctx.translate(10 * b, -58);
+        ctx.rotate(p.fArm);
+        ctx.fillStyle = isHulkOrThing ? pal.body : pal.armor;
+        ctx.beginPath(); ctx.arc(0, 2, 12.5 * b, 0, Math.PI * 2); ctx.fill();
+        if (this.data.id === 'thing' && !isReflection) {
+          ctx.strokeStyle = '#2d1206'; ctx.lineWidth = 1.8; ctx.stroke();
+        }
+        const stretch = p.armStretch || 1.0;
+        drawLimb(38, 11 * b, 8.5 * b, pal.body, isHulkOrThing ? '#00000044' : pal.accent + '77');
+        ctx.translate(0, 36);
+        ctx.rotate(p.fFore);
+        drawLimb(36 * stretch, 9.5 * b, 7.5 * b, isHulkOrThing ? pal.body : pal.armor, isHulkOrThing ? '#00000044' : pal.accent + '88');
+        if (isHulkOrThing && !isReflection) {
+          // Massive green / rocky fist
+          ctx.fillStyle = pal.body;
+          ctx.beginPath(); ctx.arc(0, 38 * stretch, 10.5 * b, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = this.data.id === 'thing' ? '#2d1206' : '#064e3b'; ctx.lineWidth = 1.8; ctx.stroke();
+        }
+
+        ctx.translate(0, 38 * stretch);
+        if (!isReflection) this.drawWeapon(ctx);
+        ctx.restore();
+
+        ctx.restore(); // end torso
+        ctx.restore(); // end fighter
+
+        // 7. GLOWING SLASH TRAILS (Crystal-clear attack visibility!)
+        if (!isReflection) {
+          for (const a of this.slashArcs) {
+            ctx.save();
+            ctx.globalAlpha = a.life / a.maxLife;
+            ctx.strokeStyle = a.color;
+            ctx.lineWidth = 10 * (a.life / a.maxLife);
+            ctx.shadowColor = a.color; ctx.shadowBlur = 18;
+            ctx.beginPath();
+            if (a.facing > 0) ctx.arc(a.x, floorY + a.y, a.r, -1.1, 0.85);
+            else ctx.arc(a.x, floorY + a.y, a.r, Math.PI - 0.85, Math.PI + 1.1);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      drawWeapon(ctx) {
+        const w = this.data.weapon;
+        const pal = this.pal;
+        const fx = this.data.magicFx;
+        if (w === 'shield') {
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath(); ctx.arc(8, 0, 26, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(8, 0, 17, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#1d4ed8';
+          ctx.beginPath(); ctx.arc(8, 0, 10, 0, Math.PI * 2); ctx.fill();
+        } else if (w === 'hammer' || (this.data.id === 'cap' && this.awakened)) {
+          const isStormbreaker = (this.data.id === 'thor' && (this.skinIdx === 1 || this.awakened));
+          if (isStormbreaker) {
+            // STORMBREAKER (Groot wooden handle + massive glowing axe/hammer blade!)
+            ctx.fillStyle = '#5c3a21';
+            ctx.fillRect(-3.5, -18, 7, 56);
+            ctx.fillStyle = '#cbd5e1'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 16;
+            // Heavy back hammer
+            ctx.fillRect(-16, 24, 15, 16);
+            // Sweeping glowing axe blade
+            ctx.beginPath();
+            ctx.moveTo(0, 18); ctx.lineTo(24, 12); ctx.quadraticCurveTo(28, 32, 22, 48); ctx.lineTo(0, 42);
+            ctx.closePath(); ctx.fill();
+            ctx.shadowBlur = 0;
+          } else {
+            // Classic Mjolnir
+            ctx.fillStyle = '#78350f'; ctx.fillRect(-3, -6, 6, 30);
+            ctx.fillStyle = '#cbd5e1'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 12;
+            ctx.fillRect(-15, 16, 30, 18); ctx.shadowBlur = 0;
+          }
+        } else if (w === 'mandala' || fx === 'eldritch_gold') {
+          ctx.save();
+          ctx.translate(6, 4);
+          ctx.rotate(this.animTime * 4.5);
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.6;
+          ctx.shadowColor = '#fb923c'; ctx.shadowBlur = 16;
+          ctx.beginPath(); ctx.arc(0, 0, 23, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.6;
+          ctx.strokeRect(-15, -15, 30, 30);
+          ctx.rotate(Math.PI / 4);
+          ctx.strokeRect(-15, -15, 30, 30);
+          ctx.restore();
+        } else if (w === 'daggers') {
+          ctx.fillStyle = '#14b8a6'; ctx.shadowColor = '#2dd4bf'; ctx.shadowBlur = 12;
+          ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(4, 0); ctx.lineTo(0, 36); ctx.closePath(); ctx.fill();
+          ctx.shadowBlur = 0;
+        } else if (w === 'rings') {
+          ctx.strokeStyle = pal.accent; ctx.lineWidth = 3;
+          ctx.shadowColor = pal.accent; ctx.shadowBlur = 10;
+          for (let i = 0; i < 3; i++) {
+            ctx.beginPath(); ctx.ellipse(0, -14 + i * 7, 11, 4, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.shadowBlur = 0;
+        } else if (w === 'orb' || w === 'repulsor') {
+          const r = 9 + Math.sin(this.animTime * 11) * 2.5;
+          ctx.save();
+          if (fx === 'wanda_crimson') {
+            ctx.shadowColor = '#ff0033'; ctx.shadowBlur = 22;
+            ctx.fillStyle = '#ff0033';
+            ctx.beginPath(); ctx.arc(2, 4, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ff3366'; ctx.lineWidth = 2.4;
+            for (let k = 0; k < 3; k++) {
+              const a = this.animTime * 5 + k * 2.1;
+              ctx.beginPath(); ctx.arc(2, 4, r + 7, a, a + 1.3); ctx.stroke();
+            }
+          } else if (fx === 'doom_emerald') {
+            ctx.shadowColor = '#10b981'; ctx.shadowBlur = 22;
+            ctx.fillStyle = '#4ade80';
+            ctx.beginPath(); ctx.arc(2, 4, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#a7f3d0'; ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(2, 4); ctx.lineTo(14, -4 + Math.sin(this.animTime * 25) * 6); ctx.lineTo(22, 6);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = pal.accent; ctx.shadowColor = pal.accent; ctx.shadowBlur = 16;
+            ctx.beginPath(); ctx.arc(2, 4, r, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. GLOBAL GAME STATE, CANVAS & SYSTEMS
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = window.innerWidth, H = window.innerHeight;
+
+    let appState = 'intro'; // intro | menu | story | cutscene | select | fighting | gameover
+    let currentMode = 'arcade'; // story | arcade | tag | local | practice | bossrush
+    let selectedDifficulty = 'warrior';
+    let selectedArenaIdx = 0;
+    let isPaused = false;
+
+    let p1Idx = 0, p2Idx = 1, p1PartnerIdx = 2, p2PartnerIdx = 3;
+    let p1Skin = 0, p2Skin = 0, p1Form = 0, p2Form = 0, pickSlot = 1;
+    let currentStoryIdx = 0;
+    let bossRushQueue = ['doom', 'thor', 'sentry', 'beyonder'];
+    let bossRushStep = 0;
+
+    let activeFighters = [];
+    let tagBench = { 1: null, 2: null };
+    let menuFighter = null;
+    let previewFighterP1 = null, previewFighterP2 = null;
+    let cutsceneElapsed = 0, cutsceneShotTime = 0;
+
+    let roundNum = 1, p1Wins = 0, p2Wins = 0, roundTimer = 99;
+    let roundState = 'intro', roundStateTimer = 1.5;
+    let hitStop = 0, slowMo = 0, camShake = 0;
+    let cinematicZoom = 0, cinematicFocus = null;
+    let camX = 0, camZoom = 1;
+    let matchStats = { maxCombo: 0, parries: 0 };
+
+    let projectiles = [], sparks = [], floorCracks = [], weatherMode = 'emerald';
+    let beamClash = { active: false, progress: 50, timer: 0, p1: null, p2: null };
+
+    function resizeCanvas() {
+      W = window.innerWidth; H = window.innerHeight;
+      const dpr = saveData.quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, saveData.quality === 'ultra' ? 2 : 1.5);
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      syncMobileControlsVisibility();
+    }
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+
+    function isMobileDevice() {
+      return ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
+    }
+
+    function syncMobileControlsVisibility() {
+      const mc = document.getElementById('mobileControls');
+      if (!mc) return;
+      if (appState === 'fighting' && isMobileDevice()) mc.classList.remove('hidden');
+      else mc.classList.add('hidden');
+    }
+
+    function addCamShake(v) { camShake = Math.max(camShake, v); }
+    function addFloorCrack(x) {
+      floorCracks.push({ x, life: 7 });
+      if (floorCracks.length > 8) floorCracks.shift();
+    }
+    function spawnSparks(x, y, color, count) {
+      const cap = saveData.quality === 'low' ? Math.ceil(count * 0.5) : count;
+      for (let i = 0; i < cap; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 110 + Math.random() * 340;
+        sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 90, color, r: 2 + Math.random() * 3.5, life: 0.3 + Math.random() * 0.3 });
+      }
+    }
+    function shiftWeatherByFighter(w) { if (w && w !== 'none') weatherMode = w; }
+
+    function showBanner(main, sub = '', ms = 1100) {
+      const el = document.getElementById('centerBanner');
+      const box = document.getElementById('bannerBox');
+      document.getElementById('bannerMain').textContent = main;
+      document.getElementById('bannerSub').textContent = sub;
+      el.classList.remove('hidden'); el.classList.add('flex');
+      box.classList.remove('animate-banner'); void box.offsetWidth; box.classList.add('animate-banner');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('flex'); }, ms);
+    }
+
+    // =========================================================================
+    // 6. INPUT SYSTEM (KEYBOARD + GAMEPAD + MOBILE FLOATING JOYSTICK)
+    // =========================================================================
+    const keys = {}, justPressed = {};
+    window.addEventListener('keydown', e => {
+      const k = e.code;
+      if (!keys[k]) justPressed[k] = true;
+      keys[k] = true;
+      if (k === 'Escape' && appState === 'fighting') togglePause();
+      if (k === 'KeyT' && appState === 'fighting' && currentMode === 'tag') triggerTagSwitch(1);
+      if (beamClash.active && (k === 'KeyJ' || k === 'Space')) clashMashP1();
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    const mobileInput = { left: false, right: false, up: false, down: false, strike: false, kick: false, power: false, ult: false };
+
+    function initMobileControls() {
+      const zone = document.getElementById('joystickZone');
+      const knob = document.getElementById('joystickKnob');
+      let joyId = null, originX = 0, originY = 0;
+
+      zone.addEventListener('touchstart', e => {
+        e.preventDefault();
+        if (joyId !== null) return;
+        const t = e.changedTouches[0];
+        joyId = t.identifier;
+        const rect = zone.getBoundingClientRect();
+        originX = rect.left + rect.width / 2;
+        originY = rect.top + rect.height / 2;
+        updateJoystickFromPoint(t.clientX, t.clientY);
+      }, { passive: false });
+
+      const updateJoystickFromPoint = (cx, cy) => {
+        const dx = cx - originX, dy = cy - originY;
+        const dist = Math.min(44, Math.hypot(dx, dy));
+        const ang = Math.atan2(dy, dx);
+        knob.style.transform = `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist}px)`;
+        mobileInput.left = dx < -14;
+        mobileInput.right = dx > 14;
+        mobileInput.up = dy < -22;
+        mobileInput.down = dy > 20;
+      };
+
+      zone.addEventListener('touchmove', e => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier !== joyId) continue;
+          updateJoystickFromPoint(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      const endJoy = e => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === joyId) {
+            joyId = null;
+            knob.style.transform = 'translate(0px, 0px)';
+            mobileInput.left = mobileInput.right = mobileInput.up = mobileInput.down = false;
+          }
+        }
+      };
+      zone.addEventListener('touchend', endJoy);
+      zone.addEventListener('touchcancel', endJoy);
+
+      const bindBtn = (id, key) => {
+        const el = document.getElementById(id);
+        const press = e => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.classList.add('pressed');
+          triggerHaptic(18);
+          if (beamClash.active) clashMashP1();
+          mobileInput[key] = true;
+        };
+        const release = e => {
+          e.preventDefault();
+          el.classList.remove('pressed');
+        };
+        el.addEventListener('touchstart', press, { passive: false });
+        el.addEventListener('touchend', release, { passive: false });
+        el.addEventListener('touchcancel', release, { passive: false });
+        el.addEventListener('mousedown', press);
+        el.addEventListener('mouseup', release);
+      };
+      bindBtn('mBtnStrike', 'strike');
+      bindBtn('mBtnKick', 'kick');
+      bindBtn('mBtnPower', 'power');
+      bindBtn('mBtnUlt', 'ult');
+    }
+
+    function readP1Input(f) {
+      const gp = (navigator.getGamepads && navigator.getGamepads()[0]) || null;
+      const gpL = gp ? gp.axes[0] < -0.35 : false;
+      const gpR = gp ? gp.axes[0] > 0.35 : false;
+      const gpU = gp ? gp.axes[1] < -0.45 : false;
+      const gpD = gp ? gp.axes[1] > 0.45 : false;
+
+      const left = keys.KeyA || mobileInput.left || gpL;
+      const right = keys.KeyD || mobileInput.right || gpR;
+      const up = keys.KeyW || mobileInput.up || gpU;
+      const down = keys.KeyS || mobileInput.down || gpD;
+      const strike = justPressed.KeyJ || mobileInput.strike || (gp && gp.buttons[2]?.pressed);
+      const kick = justPressed.KeyK || mobileInput.kick || (gp && gp.buttons[0]?.pressed);
+      const power = justPressed.KeyL || mobileInput.power || (gp && gp.buttons[1]?.pressed);
+      const ult = justPressed.KeyU || mobileInput.ult || (gp && gp.buttons[3]?.pressed);
+      const justBack = (f.facing > 0 ? justPressed.KeyA : justPressed.KeyD);
+
+      mobileInput.strike = mobileInput.kick = mobileInput.power = mobileInput.ult = false;
+      return { left, right, up, down, strike, kick, power, ult, justBack };
+    }
+
+    function readP2Input(f) {
+      const left = keys.ArrowLeft;
+      const right = keys.ArrowRight;
+      const up = keys.ArrowUp;
+      const down = keys.ArrowDown;
+      const strike = justPressed.Numpad1 || justPressed.Comma;
+      const kick = justPressed.Numpad2 || justPressed.Period;
+      const power = justPressed.Numpad3 || justPressed.Slash;
+      const ult = justPressed.Numpad0 || justPressed.Semicolon;
+      const justBack = (f.facing > 0 ? justPressed.ArrowLeft : justPressed.ArrowRight);
+      return { left, right, up, down, strike, kick, power, ult, justBack };
+    }
+
+    function computeAI(ai, opp, dt) {
+      ai.aiTimer -= dt;
+      const dist = Math.abs(opp.x - ai.x);
+      const agg = selectedDifficulty === 'doomsday' ? 0.88 : (selectedDifficulty === 'warrior' ? 0.58 : 0.32);
+      const inp = { left: false, right: false, up: false, down: false, strike: false, kick: false, power: false, ult: false, justBack: false };
+
+      if (ai.aiTimer <= 0) {
+        ai.aiTimer = selectedDifficulty === 'doomsday' ? 0.14 : (selectedDifficulty === 'warrior' ? 0.28 : 0.48);
+        if (ai.meter >= 100 && Math.random() < agg) { inp.ult = true; return inp; }
+        if (ai.meter >= 50 && !ai.awakened && Math.random() < agg * 0.4) { inp.ult = true; return inp; }
+        if (dist > 220 && ai.powerCd <= 0 && Math.random() < agg * 0.55) { inp.power = true; return inp; }
+        if (dist <= 135 && Math.random() < agg) {
+          const r = Math.random();
+          if (r < 0.45) inp.strike = true;
+          else if (r < 0.78) { inp.kick = true; if (Math.random() < 0.35) inp.down = true; }
+          else if (ai.powerCd <= 0) inp.power = true;
+          return inp;
+        }
+        ai.aiPlan = dist > 125 ? 'approach' : (Math.random() < 0.35 ? 'retreat' : 'approach');
+      }
+      if (ai.aiPlan === 'approach' && dist > 98) {
+        if (opp.x > ai.x) inp.right = true; else inp.left = true;
+      } else if (ai.aiPlan === 'retreat' && dist < 170) {
+        if (opp.x > ai.x) inp.left = true; else inp.right = true;
+      }
+      return inp;
+    }
+
+    // =========================================================================
+    // 7. INTRO, MENU, STORY WORLD MAP, PROLOGUE CUTSCENE & SELECT UI
+    // =========================================================================
+    let introTimer = 0;
+    const INTRO_DURATION = 6.5;
+
+    function skipIntro() {
+      if (appState !== 'intro') return;
+      document.getElementById('introOverlay').classList.add('hidden');
+      goHome();
+    }
+
+    function hideAllScreens() {
+      ['mainMenu', 'storyScreen', 'cutsceneOverlay', 'selectScreen', 'battleHud', 'victoryModal', 'pauseModal', 'mobileControls', 'beamClashOverlay'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      });
+    }
+
+    function updateMenuBadges() {
+      const chIdx = Math.min(saveData.storyStage, STORY_CHAPTERS.length - 1);
+      const ch = STORY_CHAPTERS[chIdx];
+      const badge = document.getElementById('menuStoryBadge');
+      if (badge) {
+        badge.textContent = saveData.storyCompleted
+          ? 'CAMPAIGN CLEARED • GOD EMPEROR UNLOCKED'
+          : `${ch.act} • CH ${chIdx + 1} / ${STORY_CHAPTERS.length}`;
+      }
+      const statsEl = document.getElementById('menuStatsLine');
+      if (statsEl) {
+        statsEl.textContent = `WINS: ${saveData.stats.wins} • MAX COMBO: ${saveData.stats.maxCombo} • PARRIES: ${saveData.stats.parries}`;
+      }
+    }
+
+    function updateSoundLabels() {
+      const topBtn = document.getElementById('btnSoundTop');
+      const setBtn = document.getElementById('settingsAudioBtn');
+      if (topBtn) topBtn.textContent = saveData.sound ? '🔊 AUDIO ON' : '🔇 AUDIO OFF';
+      if (setBtn) {
+        setBtn.textContent = saveData.sound ? 'ON' : 'OFF';
+        setBtn.className = saveData.sound
+          ? 'px-3 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400 font-orbitron text-xs text-emerald-300 font-bold'
+          : 'px-3 py-1 rounded-lg bg-slate-800 border border-white/15 font-orbitron text-xs text-slate-400 font-bold';
+      }
+    }
+
+    function goHome() {
+      isPaused = false;
+      sfx.stopBGM();
+      voice.stop();
+      hideAllScreens();
+      appState = 'menu';
+      const menu = document.getElementById('mainMenu');
+      menu.classList.remove('hidden');
+      menu.classList.add('flex');
+      menuFighter = new ShadowFighter(ROSTER[0], 1, saveData.unlockedGodDoom ? 0 : 0, 170, -1, false);
+      if (saveData.unlockedGodDoom) {
+        menuFighter.awakened = true;
+        menuFighter.pal = { ...ROSTER[0].awaken };
+      }
+      selectedArenaIdx = 0;
+      weatherMode = 'emerald';
+      updateMenuBadges();
+      updateSoundLabels();
+    }
+
+    // --- STORY WORLD MAP ---
+    function openStoryMap() {
+      if (!saveData.prologueSeen) {
+        playPrologueCutscene(() => {
+          saveData.prologueSeen = true;
+          persistSave();
+          openStoryMap();
+        });
+        return;
+      }
+      hideAllScreens();
+      appState = 'story';
+      const scr = document.getElementById('storyScreen');
+      scr.classList.remove('hidden');
+      scr.classList.add('flex');
+      currentStoryIdx = Math.min(saveData.storyStage, STORY_CHAPTERS.length - 1);
+      renderStoryMap();
+      selectStoryNode(currentStoryIdx);
+    }
+
+    function renderStoryMap() {
+      const svg = document.getElementById('storyMapLines');
+      const nodesDiv = document.getElementById('storyMapNodes');
+      svg.innerHTML = '';
+      nodesDiv.innerHTML = '';
+
+      for (let i = 0; i < STORY_CHAPTERS.length - 1; i++) {
+        const a = STORY_CHAPTERS[i], b = STORY_CHAPTERS[i + 1];
+        const unlocked = i < saveData.storyStage;
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', a.x * 10);
+        line.setAttribute('y1', a.y * 4);
+        line.setAttribute('x2', b.x * 10);
+        line.setAttribute('y2', b.y * 4);
+        line.setAttribute('stroke', unlocked ? '#10b981' : 'rgba(148,163,184,0.28)');
+        line.setAttribute('stroke-width', unlocked ? '4' : '2.5');
+        if (!unlocked) line.setAttribute('stroke-dasharray', '7 6');
+        svg.appendChild(line);
+      }
+
+      STORY_CHAPTERS.forEach((ch, idx) => {
+        const cleared = idx < saveData.storyStage;
+        const active = idx === saveData.storyStage;
+        const locked = idx > saveData.storyStage && !saveData.storyCompleted;
+        const btn = document.createElement('button');
+        btn.style.left = `${ch.x}%`;
+        btn.style.top = `${ch.y}%`;
+        btn.className = `btn-sf absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center group ${locked ? 'opacity-45' : ''}`;
+        btn.onclick = () => {
+          if (locked) { showToast('CLEAR PREVIOUS CHAPTER FIRST!'); return; }
+          sfx.hover();
+          selectStoryNode(idx);
+        };
+        const ringCol = cleared ? 'border-emerald-400 shadow-[0_0_16px_rgba(16,185,129,0.7)]'
+          : (active ? 'border-amber-400 animate-pulse shadow-[0_0_22px_rgba(251,191,36,0.85)]' : 'border-slate-600');
+        btn.innerHTML = `
+          <div class="relative w-11 h-11 sm:w-14 sm:h-14 rounded-full border-2 ${ringCol} overflow-hidden bg-slate-950">
+            <img src="${PORTRAITS[ch.opp]}" class="w-full h-full object-cover ${locked ? 'grayscale' : ''}" alt="${ch.opp}" />
+            ${cleared ? '<span class="absolute bottom-0 right-0 bg-emerald-500 text-slate-950 text-[9px] font-black px-1 rounded-tl">✓</span>' : ''}
+            ${ch.boss ? '<span class="absolute top-0 left-0 bg-rose-600 text-white text-[8px] font-black px-1 rounded-br">BOSS</span>' : ''}
+          </div>
+          <span class="mt-1 px-1.5 py-0.5 rounded bg-black/75 font-orbitron text-[8px] sm:text-[9px] ${idx === currentStoryIdx ? 'text-amber-300' : 'text-slate-300'} whitespace-nowrap">CH ${idx + 1}</span>
+        `;
+        nodesDiv.appendChild(btn);
+      });
+    }
+
+    function selectStoryNode(idx) {
+      currentStoryIdx = idx;
+      const ch = STORY_CHAPTERS[idx];
+      document.getElementById('storySelPortrait').src = PORTRAITS[ch.opp];
+      document.getElementById('storySelAct').textContent = `${ch.act} • CHAPTER ${idx + 1} / ${STORY_CHAPTERS.length}`;
+      document.getElementById('storySelTitle').textContent = ch.title;
+      document.getElementById('storySelDesc').textContent = ch.desc;
+      renderStoryMap();
+    }
+
+    function launchStoryChapter() {
+      const ch = STORY_CHAPTERS[currentStoryIdx];
+      currentMode = 'story';
+      p1Idx = 0; // Doctor Doom
+      p2Idx = Math.max(0, ROSTER.findIndex(r => r.id === ch.opp));
+      p1Skin = 0; p2Skin = 0; p1Form = 0; p2Form = 0;
+      selectedArenaIdx = ch.arena;
+      selectedDifficulty = ch.diff;
+      initMatch();
+    }
+
+    // --- 4-SHOT ANIMATED PROLOGUE CUTSCENE ---
+    let cutsceneStep = 0;
+    let cutsceneDoneCb = null;
+
+    function playPrologueCutscene(onDone) {
+      hideAllScreens();
+      appState = 'cutscene';
+      cutsceneStep = 0;
+      cutsceneElapsed = 0;
+      cutsceneShotTime = 0;
+      cutsceneDoneCb = onDone;
+
+      const ov = document.getElementById('cutsceneOverlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+
+      const skipBtn = document.getElementById('cutsceneSkipBtn');
+      skipBtn.classList.add('opacity-0', 'pointer-events-none');
+      clearTimeout(skipBtn._t);
+      skipBtn._t = setTimeout(() => {
+        skipBtn.classList.remove('opacity-0', 'pointer-events-none');
+      }, 3500);
+
+      showCutsceneStep();
+    }
+
+    function showCutsceneStep() {
+      const sc = PROLOGUE_SCENES[cutsceneStep];
+      cutsceneShotTime = 0;
+      document.getElementById('cutsceneActTag').textContent = sc.tag;
+      document.getElementById('cutsceneSpeaker').textContent = sc.speaker;
+      document.getElementById('cutsceneText').textContent = sc.text;
+      document.getElementById('cutsceneStepText').textContent = `${cutsceneStep + 1} / ${PROLOGUE_SCENES.length}`;
+
+      if (cutsceneStep === 1) sfx.portal();
+      else if (cutsceneStep === 2) sfx.thunder();
+      else if (cutsceneStep === 3) sfx.forge();
+
+      if (sc.speaker === 'DOCTOR DOOM') voice.character('doom', sc.text);
+      else voice.narrate(sc.text);
+    }
+
+    function advanceCutscene() {
+      cutsceneStep++;
+      if (cutsceneStep >= PROLOGUE_SCENES.length) {
+        finishCutscene();
+      } else {
+        showCutsceneStep();
+      }
+    }
+
+    function finishCutscene() {
+      voice.stop();
+      const cb = cutsceneDoneCb;
+      cutsceneDoneCb = null;
+      if (cb) cb();
+      else openStoryMap();
+    }
+
+    // --- 17-CHARACTER SELECT (PHONE + PC SIDE-BY-SIDE + PRACTICE FORM TOGGLE) ---
+    function openSelect(mode) {
+      currentMode = mode;
+      hideAllScreens();
+      appState = 'select';
+      pickSlot = 1;
+      if (mode !== 'practice') { p1Form = 0; p2Form = 0; }
+
+      const scr = document.getElementById('selectScreen');
+      scr.classList.remove('hidden');
+      scr.classList.add('flex');
+
+      const titles = { arcade: 'ARCADE VERSUS', tag: 'TAG TEAM (2v2)', local: 'LOCAL DUEL (2P)', practice: 'PRACTICE LAB' };
+      document.getElementById('selectModeTitle').textContent = titles[mode] || 'ARCADE VERSUS';
+      document.getElementById('p2Label').textContent = mode === 'local' ? 'PLAYER 2' : (mode === 'practice' ? 'TRAINING BOT' : 'CPU');
+      document.getElementById('diffWrap').classList.toggle('hidden', mode === 'local' || mode === 'practice');
+      document.getElementById('bossRushBtn').classList.toggle('hidden', mode !== 'arcade');
+
+      // Show Practice Lab Normal/Awakened Form Toggle ONLY in Practice Lab
+      document.getElementById('p1FormBtn').classList.toggle('hidden', mode !== 'practice');
+      document.getElementById('p2FormBtn').classList.toggle('hidden', mode !== 'practice');
+
+      const isTag = mode === 'tag';
+      document.getElementById('slotBtn1b').classList.toggle('hidden', !isTag);
+      document.getElementById('slotBtn2b').classList.toggle('hidden', !isTag);
+      document.getElementById('p1PartnerBox').classList.toggle('hidden', !isTag);
+      document.getElementById('p2PartnerBox').classList.toggle('hidden', !isTag);
+
+      buildRosterGrid();
+      setPickSlot(1);
+      setDifficulty(selectedDifficulty);
+      setArena(selectedArenaIdx);
+      refreshSelectPreview();
+    }
+
+    function buildRosterGrid() {
+      const grid = document.getElementById('rosterGrid');
+      grid.innerHTML = '';
+      ROSTER.forEach((ch, idx) => {
+        const btn = document.createElement('button');
+        btn.id = `rosterCard_${idx}`;
+        btn.className = 'btn-sf shrink-0 w-16 sm:w-20 p-1.5 rounded-xl bg-slate-900/90 border-2 border-white/15 flex flex-col items-center gap-1 hover:border-amber-400';
+        btn.onclick = () => {
+          sfx.hover();
+          if (pickSlot === 1) p1Idx = idx;
+          else if (pickSlot === 1.5) p1PartnerIdx = idx;
+          else if (pickSlot === 2) p2Idx = idx;
+          else if (pickSlot === 2.5) p2PartnerIdx = idx;
+          refreshSelectPreview();
+        };
+        btn.innerHTML = `
+          <img src="${PORTRAITS[ch.id]}" class="w-12 h-12 sm:w-14 sm:h-14 rounded-lg object-cover bg-slate-950" alt="${ch.name}" />
+          <span class="font-orbitron text-[8px] sm:text-[9px] font-bold text-slate-200 truncate w-full text-center">${ch.name}</span>
+        `;
+        grid.appendChild(btn);
+      });
+    }
+
+    function setPickSlot(slot) {
+      pickSlot = slot;
+      const map = { 1: 'slotBtn1', 1.5: 'slotBtn1b', 2: 'slotBtn2', 2.5: 'slotBtn2b' };
+      Object.entries(map).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const active = Number(k) === slot;
+        el.className = active
+          ? 'px-2.5 py-1.5 rounded-lg font-bold bg-sky-500/30 border-2 border-sky-400 text-sky-200'
+          : 'px-2.5 py-1.5 rounded-lg font-bold glass text-slate-300';
+        if (currentMode !== 'tag' && (k === '1.5' || k === '2.5')) el.classList.add('hidden');
+      });
+
+      const hints = {
+        1: 'TAP ANY HERO BELOW FOR PLAYER 1',
+        1.5: 'TAP ANY HERO BELOW FOR P1 PARTNER',
+        2: 'TAP ANY HERO BELOW FOR OPPONENT',
+        2.5: 'TAP ANY HERO BELOW FOR CPU PARTNER'
+      };
+      document.getElementById('selectHint').textContent = hints[slot] || hints[1];
+
+      const p1c = document.getElementById('p1SelectCard');
+      const p2c = document.getElementById('p2SelectCard');
+      p1c.classList.toggle('ring-2', slot === 1 || slot === 1.5);
+      p1c.classList.toggle('ring-sky-400', slot === 1 || slot === 1.5);
+      p2c.classList.toggle('ring-2', slot === 2 || slot === 2.5);
+      p2c.classList.toggle('ring-rose-500', slot === 2 || slot === 2.5);
+    }
+
+    function toggleSkin(playerNum) {
+      sfx.hover();
+      if (playerNum === 1) p1Skin = p1Skin === 0 ? 1 : 0;
+      else p2Skin = p2Skin === 0 ? 1 : 0;
+      refreshSelectPreview();
+    }
+
+    function toggleForm(playerNum) {
+      if (currentMode !== 'practice') return;
+      sfx.awaken();
+      if (playerNum === 1) p1Form = p1Form === 0 ? 1 : 0;
+      else p2Form = p2Form === 0 ? 1 : 0;
+      refreshSelectPreview();
+    }
+
+    function setDifficulty(d) {
+      selectedDifficulty = d;
+      ['rookie', 'warrior', 'doomsday'].forEach(k => {
+        const el = document.getElementById(`diff_${k}`);
+        if (!el) return;
+        el.className = k === d
+          ? 'py-1 rounded text-[9px] font-bold bg-emerald-500/25 border border-emerald-400 text-emerald-300'
+          : 'py-1 rounded text-[9px] font-bold bg-slate-800 border border-white/10 text-slate-300';
+      });
+    }
+
+    function setArena(idx) {
+      selectedArenaIdx = idx;
+      for (let i = 0; i < ARENAS.length; i++) {
+        const el = document.getElementById(`stBtn_${i}`);
+        if (!el) continue;
+        el.className = i === idx
+          ? 'py-1 rounded text-[9px] font-bold bg-amber-500/25 border border-amber-400 text-amber-300'
+          : 'py-1 rounded text-[9px] font-bold bg-slate-800 border border-white/10 text-slate-300';
+      }
+    }
+
+    function randomizeMatch() {
+      sfx.hover();
+      p1Idx = Math.floor(Math.random() * ROSTER.length);
+      do { p2Idx = Math.floor(Math.random() * ROSTER.length); } while (p2Idx === p1Idx);
+      p1PartnerIdx = (p1Idx + 2) % ROSTER.length;
+      p2PartnerIdx = (p2Idx + 3) % ROSTER.length;
+      selectedArenaIdx = Math.floor(Math.random() * ARENAS.length);
+      setArena(selectedArenaIdx);
+      refreshSelectPreview();
+    }
+
+    function startBossRush() {
+      currentMode = 'bossrush';
+      bossRushStep = 0;
+      p2Idx = ROSTER.findIndex(r => r.id === bossRushQueue[0]);
+      selectedDifficulty = 'doomsday';
+      selectedArenaIdx = 3;
+      initMatch();
+    }
+
+    function startMatchFromSelect() {
+      initMatch();
+    }
+
+    function refreshSelectPreview() {
+      const c1 = ROSTER[p1Idx], c2 = ROSTER[p2Idx];
+      document.getElementById('p1PortraitBig').src = PORTRAITS[c1.id];
+      document.getElementById('p1Name').textContent = (currentMode === 'practice' && p1Form === 1) ? c1.awakenName.toUpperCase() : c1.name;
+      document.getElementById('p1Title').textContent = c1.title;
+      document.getElementById('p1PowerDesc').textContent = c1.powerDesc;
+      document.getElementById('p1AwakenName').textContent = c1.awakenName;
+      document.getElementById('p1UltName').textContent = c1.ultName;
+      document.getElementById('p1SkinName').textContent = p1Skin === 0 ? c1.skin1.name : c1.skin2.name;
+      document.getElementById('p1FormName').textContent = p1Form === 1 ? 'AWAKENED' : 'NORMAL';
+      document.getElementById('p1PartnerName').textContent = ROSTER[p1PartnerIdx].name;
+
+      document.getElementById('p2PortraitBig').src = PORTRAITS[c2.id];
+      document.getElementById('p2Name').textContent = (currentMode === 'practice' && p2Form === 1) ? c2.awakenName.toUpperCase() : c2.name;
+      document.getElementById('p2Title').textContent = c2.title;
+      document.getElementById('p2PowerDesc').textContent = c2.powerDesc;
+      document.getElementById('p2AwakenName').textContent = c2.awakenName;
+      document.getElementById('p2UltName').textContent = c2.ultName;
+      document.getElementById('p2SkinName').textContent = p2Skin === 0 ? c2.skin1.name : c2.skin2.name;
+      document.getElementById('p2FormName').textContent = p2Form === 1 ? 'AWAKENED' : 'NORMAL';
+      document.getElementById('p2PartnerName').textContent = ROSTER[p2PartnerIdx].name;
+
+      ROSTER.forEach((_, idx) => {
+        const card = document.getElementById(`rosterCard_${idx}`);
+        if (!card) return;
+        const isP1 = idx === p1Idx;
+        const isP2 = idx === p2Idx;
+        card.classList.remove('border-sky-400', 'border-rose-500', 'border-amber-400', 'border-white/15');
+        if (isP1 && isP2) card.classList.add('border-amber-400');
+        else if (isP1) card.classList.add('border-sky-400');
+        else if (isP2) card.classList.add('border-rose-500');
+        else card.classList.add('border-white/15');
+      });
+
+      previewFighterP1 = new ShadowFighter(c1, 1, p1Skin, 0, 1, false);
+      if (currentMode === 'practice' && p1Form === 1) {
+        previewFighterP1.awakened = true;
+        previewFighterP1.pal = { ...c1.awaken };
+      }
+      previewFighterP2 = new ShadowFighter(c2, 2, p2Skin, 0, -1, false);
+      if (currentMode === 'practice' && p2Form === 1) {
+        previewFighterP2.awakened = true;
+        previewFighterP2.pal = { ...c2.awaken };
+      }
+    }
+
+    function renderSelectPreviewCanvases(dt) {
+      const drawOne = (canvasId, fighter, facingDir) => {
+        const cv = document.getElementById(canvasId);
+        if (!cv || !fighter) return;
+        const c = cv.getContext('2d');
+        c.clearRect(0, 0, cv.width, cv.height);
+        fighter.animTime += dt;
+        const tp = fighter.getTargetPose();
+        for (const k in fighter.curPose) {
+          fighter.curPose[k] += ((tp[k] !== undefined ? tp[k] : fighter.curPose[k]) - fighter.curPose[k]) * Math.min(1, dt * 12);
+        }
+        c.save();
+        c.translate(cv.width / 2, cv.height - 16);
+        const fitScale = fighter.data.scale > 1.15 ? 0.68 : 0.78;
+        c.scale(fitScale, fitScale);
+        fighter.x = 0; fighter.y = 0; fighter.facing = facingDir;
+        fighter.draw(c, 0, false);
+        c.restore();
+      };
+      drawOne('p1PreviewCanvas', previewFighterP1, 1);
+      drawOne('p2PreviewCanvas', previewFighterP2, -1);
+    }
+
+    // =========================================================================
+    // 8. MATCH LIFECYCLE, HUD, TAG TEAM, BEAM CLASH & ANIMATED RANKING
+    // =========================================================================
+    function initMatch() {
+      hideAllScreens();
+      appState = 'fighting';
+      isPaused = false;
+      roundNum = 1; p1Wins = 0; p2Wins = 0;
+      matchStats = { maxCombo: 0, parries: 0 };
+      projectiles = []; sparks = []; floorCracks = [];
+      beamClash.active = false;
+
+      const f1 = new ShadowFighter(ROSTER[p1Idx], 1, p1Skin, -230, 1, false);
+      const f2 = new ShadowFighter(ROSTER[p2Idx], 2, p2Skin, 230, -1, currentMode !== 'local');
+
+      if (currentMode === 'practice' && p1Form === 1) { f1.awakened = true; f1.pal = { ...f1.data.awaken }; }
+      if (currentMode === 'practice' && p2Form === 1) { f2.awakened = true; f2.pal = { ...f2.data.awaken }; }
+      if (currentMode === 'bossrush') { f2.awakened = true; f2.pal = { ...f2.data.awaken }; }
+
+      activeFighters = [f1, f2];
+      if (currentMode === 'tag') {
+        tagBench[1] = new ShadowFighter(ROSTER[p1PartnerIdx], 1, 0, -230, 1, false);
+        tagBench[2] = new ShadowFighter(ROSTER[p2PartnerIdx], 2, 0, 230, -1, true);
+      } else {
+        tagBench[1] = null; tagBench[2] = null;
+      }
+
+      document.getElementById('battleHud').classList.remove('hidden');
+      document.getElementById('hudTagBtn').classList.toggle('hidden', currentMode !== 'tag');
+      syncMobileControlsVisibility();
+      syncBattleHudNames();
+      weatherMode = f1.data.weather !== 'none' ? f1.data.weather : (f2.data.weather || 'emerald');
+      sfx.startBGM();
+      startRound();
+    }
+
+    function syncBattleHudNames() {
+      const [f1, f2] = activeFighters;
+      if (!f1 || !f2) return;
+      document.getElementById('hudP1Portrait').src = PORTRAITS[f1.data.id];
+      document.getElementById('hudP2Portrait').src = PORTRAITS[f2.data.id];
+      document.getElementById('hudP1Name').textContent = f1.awakened ? f1.data.awakenName : f1.data.name;
+      document.getElementById('hudP2Name').textContent = f2.awakened ? f2.data.awakenName : f2.data.name;
+      document.getElementById('hudP1AwakenTag').classList.toggle('hidden', !f1.awakened);
+      document.getElementById('hudP2AwakenTag').classList.toggle('hidden', !f2.awakened);
+    }
+
+    function startRound() {
+      const [f1, f2] = activeFighters;
+      f1.resetForRound(-230, 1);
+      f2.resetForRound(230, -1);
+      projectiles = [];
+      roundTimer = 99;
+      roundState = 'intro';
+      roundStateTimer = 1.85;
+      updateRoundOrbs();
+
+      // Check Pre-Fight Rival Dialogue on Round 1
+      const keyA = `${f1.data.id}_${f2.data.id}`;
+      const keyB = `${f2.data.id}_${f1.data.id}`;
+      const rival = roundNum === 1 ? (RIVAL_DIALOGUES[keyA] || RIVAL_DIALOGUES[keyB]) : null;
+      const rBox = document.getElementById('rivalDialogueBox');
+      if (rival) {
+        roundStateTimer = 2.6;
+        document.getElementById('rivalSpeaker').textContent = rival.speaker;
+        document.getElementById('rivalLine').textContent = rival.line;
+        rBox.classList.remove('hidden'); rBox.classList.add('flex');
+        voice.character(f1.data.id, rival.line);
+      } else {
+        rBox.classList.add('hidden'); rBox.classList.remove('flex');
+        sfx.announcer();
+        voice.announce(`Round ${roundNum}! Fight!`);
+      }
+      showBanner(`ROUND ${roundNum}`, currentMode === 'practice' ? 'PRACTICE LAB' : 'PREPARE FOR BATTLE', 1200);
+    }
+
+    function updateRoundOrbs() {
+      const setOrb = (id, on, col) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = on
+          ? `w-2.5 h-2.5 rounded-full ${col} shadow-[0_0_8px_currentColor]`
+          : 'w-2.5 h-2.5 rounded-full border border-white/30 bg-slate-900';
+      };
+      setOrb('p1Orb1', p1Wins >= 1, 'bg-amber-400 text-amber-400');
+      setOrb('p1Orb2', p1Wins >= 2, 'bg-amber-400 text-amber-400');
+      setOrb('p2Orb1', p2Wins >= 1, 'bg-rose-400 text-rose-400');
+      setOrb('p2Orb2', p2Wins >= 2, 'bg-rose-400 text-rose-400');
+    }
+
+    function updateHud() {
+      const [f1, f2] = activeFighters;
+      if (!f1 || !f2) return;
+      document.getElementById('hudP1Hp').style.width = `${(f1.hp / f1.maxHp) * 100}%`;
+      document.getElementById('hudP1HpLag').style.width = `${(f1.hpLag / f1.maxHp) * 100}%`;
+      document.getElementById('hudP2Hp').style.width = `${(f2.hp / f2.maxHp) * 100}%`;
+      document.getElementById('hudP2HpLag').style.width = `${(f2.hpLag / f2.maxHp) * 100}%`;
+
+      const m1 = document.getElementById('hudP1Meter');
+      const m2 = document.getElementById('hudP2Meter');
+      m1.style.width = `${f1.meter}%`;
+      m2.style.width = `${f2.meter}%`;
+      m1.classList.toggle('meter-full', f1.meter >= 100);
+      m2.classList.toggle('meter-full', f2.meter >= 100);
+
+      document.getElementById('hudP1Combo').textContent = f1.comboCount >= 2 ? `${f1.comboCount} HIT COMBO!` : '';
+      document.getElementById('hudP2Combo').textContent = f2.comboCount >= 2 ? `${f2.comboCount} HIT COMBO!` : '';
+      document.getElementById('hudTimer').textContent = currentMode === 'practice' ? '∞' : Math.ceil(roundTimer);
+    }
+
+    function triggerTagSwitch(slot) {
+      if (currentMode !== 'tag' || roundState !== 'active') return;
+      const idx = slot === 1 ? 0 : 1;
+      const bench = tagBench[slot];
+      if (!bench || bench.hp <= 0) return;
+      const cur = activeFighters[idx];
+      bench.x = cur.x; bench.y = -40; bench.facing = cur.facing; bench.invuln = 0.5;
+      tagBench[slot] = cur;
+      activeFighters[idx] = bench;
+      spawnSparks(bench.x, -95, bench.pal.accent, 22);
+      sfx.awaken();
+      showBanner('TAG IN!', bench.data.name, 750);
+      syncBattleHudNames();
+    }
+
+    function triggerKO(winner, loser) {
+      if (roundState !== 'active') return;
+      roundState = 'ko';
+      roundStateTimer = 2.4;
+      slowMo = 1.25;
+      cinematicZoom = 1.3; cinematicFocus = winner;
+      winner.state = 'victory';
+      loser.state = 'knockdown';
+      addCamShake(18);
+      sfx.ko();
+      voice.announce(`Knockout! ${winner.data.name} wins!`);
+      triggerHaptic(90);
+      showBanner('K.O.!', `${winner.data.name} DOMINATES`, 1900);
+
+      if (winner.slot === 1) p1Wins++; else p2Wins++;
+      updateRoundOrbs();
+    }
+
+    function endMatch(p1Won) {
+      appState = 'gameover';
+      sfx.stopBGM();
+      syncMobileControlsVisibility();
+      const [f1, f2] = activeFighters;
+      const winner = p1Won ? f1 : f2;
+
+      if (p1Won) {
+        saveData.stats.wins++;
+        if (matchStats.maxCombo > saveData.stats.maxCombo) saveData.stats.maxCombo = matchStats.maxCombo;
+        saveData.stats.parries += matchStats.parries;
+
+        if (currentMode === 'story') {
+          if (currentStoryIdx === saveData.storyStage) {
+            saveData.storyStage = Math.min(STORY_CHAPTERS.length, saveData.storyStage + 1);
+          }
+          if (saveData.storyStage >= STORY_CHAPTERS.length) {
+            saveData.storyCompleted = true;
+            saveData.unlockedGodDoom = true;
+            saveData.unlockedBeyonder = true;
+          }
+        }
+        persistSave();
+      }
+
+      // Compute Performance Score & SS / S / A / B / C Rank
+      const hpPct = p1Won ? Math.round((f1.hp / f1.maxHp) * 100) : 0;
+      const comboPct = Math.min(100, matchStats.maxCombo * 14);
+      const parryPct = Math.min(100, matchStats.parries * 34);
+      const score = p1Won ? Math.min(100, Math.round(hpPct * 0.5 + comboPct * 0.3 + parryPct * 0.2)) : Math.round(comboPct * 0.3);
+
+      let rank = 'C', label = 'MORTAL';
+      if (score >= 88) { rank = 'SS'; label = 'GOD EMPEROR'; }
+      else if (score >= 74) { rank = 'S'; label = 'OMEGA'; }
+      else if (score >= 58) { rank = 'A'; label = 'AVENGER'; }
+      else if (score >= 40) { rank = 'B'; label = 'WARRIOR'; }
+
+      const modal = document.getElementById('victoryModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+
+      const medal = document.getElementById('rankMedal');
+      medal.textContent = rank;
+      medal.classList.remove('animate-rank'); void medal.offsetWidth; medal.classList.add('animate-rank');
+
+      document.getElementById('rankLabel').textContent = label;
+      document.getElementById('rankPointsTxt').textContent = `BATTLE SCORE: ${score} / 100`;
+      document.getElementById('winnerName').textContent = `${winner.data.name} WINS`;
+      document.getElementById('winnerQuote').textContent = winner.data.quote;
+      document.getElementById('valHpBar').textContent = `${hpPct}%`;
+      document.getElementById('statMaxCombo').textContent = `${matchStats.maxCombo} HITS`;
+      document.getElementById('statParries').textContent = `${matchStats.parries}`;
+      document.getElementById('statScore').textContent = `${p1Wins} - ${p2Wins}`;
+
+      // Animate performance bars
+      document.getElementById('barHp').style.width = '0%';
+      document.getElementById('barCombo').style.width = '0%';
+      document.getElementById('barParry').style.width = '0%';
+      setTimeout(() => {
+        document.getElementById('barHp').style.width = `${hpPct}%`;
+        document.getElementById('barCombo').style.width = `${comboPct}%`;
+        document.getElementById('barParry').style.width = `${parryPct}%`;
+      }, 120);
+
+      if (p1Won) voice.announce(`${rank} Rank! ${label}!`);
+
+      const acts = document.getElementById('victoryActions');
+      acts.innerHTML = '';
+      const mkBtn = (txt, cls, fn) => {
+        const b = document.createElement('button');
+        b.className = `btn-sf px-4 py-2.5 rounded-xl font-orbitron font-black text-xs ${cls}`;
+        b.textContent = txt;
+        b.onclick = fn;
+        acts.appendChild(b);
+      };
+
+      if (currentMode === 'story' && p1Won && currentStoryIdx + 1 < STORY_CHAPTERS.length) {
+        mkBtn('NEXT CHAPTER ➔', 'bg-emerald-500 text-slate-950', () => {
+          currentStoryIdx++;
+          launchStoryChapter();
+        });
+      } else if (currentMode === 'bossrush' && p1Won && bossRushStep + 1 < bossRushQueue.length) {
+        mkBtn('NEXT BOSS 💀', 'bg-rose-500 text-white', () => {
+          bossRushStep++;
+          p2Idx = ROSTER.findIndex(r => r.id === bossRushQueue[bossRushStep]);
+          initMatch();
+        });
+      }
+      mkBtn('🔄 REMATCH', 'bg-sky-500 text-slate-950', () => initMatch());
+      if (currentMode === 'story') mkBtn('🗺️ WORLD MAP', 'bg-slate-800 border border-white/15 text-amber-300', () => openStoryMap());
+      else mkBtn('⚔️ ROSTER', 'bg-slate-800 border border-white/15 text-amber-300', () => openSelect(currentMode === 'bossrush' ? 'arcade' : currentMode));
+      mkBtn('🏠 MENU', 'bg-slate-800 border border-white/15 text-slate-200', () => goHome());
+    }
+
+    function restartCurrentMatch() {
+      isPaused = false;
+      initMatch();
+    }
+
+    function togglePause() {
+      if (appState !== 'fighting') return;
+      isPaused = !isPaused;
+      const pm = document.getElementById('pauseModal');
+      pm.classList.toggle('hidden', !isPaused);
+      pm.classList.toggle('flex', isPaused);
+    }
+
+    // --- SETTINGS & INFO MODAL ---
+    function openSettings() {
+      const m = document.getElementById('settingsModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      setQuality(saveData.quality, true);
+      updateSoundLabels();
+    }
+
+    function closeSettings() {
+      const m = document.getElementById('settingsModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function toggleInfoPanel() {
+      const body = document.getElementById('settingsInfoBody');
+      const icon = document.getElementById('infoToggleIcon');
+      const hidden = body.classList.toggle('hidden');
+      icon.textContent = hidden ? '▼' : '▲';
+      sfx.hover();
+    }
+
+    function setQuality(q, silent = false) {
+      saveData.quality = q;
+      ['auto', 'low', 'high', 'ultra'].forEach(k => {
+        const el = document.getElementById(`q_${k}`);
+        if (!el) return;
+        el.className = k === q
+          ? 'py-1.5 rounded-lg border border-emerald-400 bg-emerald-500/20 text-emerald-300 font-bold'
+          : 'py-1.5 rounded-lg border border-white/10 bg-slate-800 text-slate-300 font-bold';
+      });
+      if (!silent) { persistSave(); resizeCanvas(); showToast(`GRAPHICS: ${q.toUpperCase()}`); }
+    }
+
+    function toggleSoundUI() {
+      sfx.toggle();
+      updateSoundLabels();
+      showToast(saveData.sound ? 'AUDIO & VOICES ENABLED' : 'AUDIO MUTED');
+    }
+
+    let resetArmed = false;
+    function confirmResetSave() {
+      const btn = document.getElementById('resetSaveBtn');
+      if (!resetArmed) {
+        resetArmed = true;
+        btn.textContent = '⚠️ CLICK AGAIN TO CONFIRM';
+        clearTimeout(btn._t);
+        btn._t = setTimeout(() => { resetArmed = false; btn.textContent = '🗑️ RESET STORY SAVE'; }, 3000);
+        return;
+      }
+      resetArmed = false;
+      btn.textContent = '🗑️ RESET STORY SAVE';
+      saveData = structuredClone(DEFAULT_SAVE);
+      persistSave();
+      showToast('STORY PROGRESS RESET!');
+    }
+
+    // --- PROJECTILES & BEAM CLASH ---
+    function startBeamClash(p1, p2) {
+      beamClash = { active: true, progress: 50, timer: 3.2, p1, p2 };
+      const ov = document.getElementById('beamClashOverlay');
+      ov.classList.remove('hidden'); ov.classList.add('flex');
+      voice.announce('Beam Clash!');
+      addCamShake(14);
+    }
+
+    function clashMashP1() {
+      if (!beamClash.active) return;
+      beamClash.progress = Math.min(100, beamClash.progress + 7.5);
+      sfx.hit(false);
+    }
+
+    function updateBeamClash(dt) {
+      if (!beamClash.active) return;
+      beamClash.timer -= dt;
+      const cpuPush = selectedDifficulty === 'doomsday' ? 19 : (selectedDifficulty === 'warrior' ? 13 : 8);
+      beamClash.progress = Math.max(0, beamClash.progress - cpuPush * dt);
+      document.getElementById('beamClashBar').style.width = `${beamClash.progress}%`;
+
+      if (beamClash.progress >= 98 || beamClash.progress <= 2 || beamClash.timer <= 0) {
+        const p1WinsClash = beamClash.progress >= 50;
+        const win = p1WinsClash ? beamClash.p1 : beamClash.p2;
+        const lose = p1WinsClash ? beamClash.p2 : beamClash.p1;
+        beamClash.active = false;
+        const ov = document.getElementById('beamClashOverlay');
+        ov.classList.add('hidden'); ov.classList.remove('flex');
+        lose.receiveHit(win, 24, 340, -180, 15, true);
+        addCamShake(18);
+      }
+    }
+
+    function updateProjectiles(dt) {
+      const [f1, f2] = activeFighters;
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.life -= dt;
+        p.x += p.vx * dt;
+
+        // Returning Shield & Mjolnir/Stormbreaker
+        if ((p.type === 'shield' || p.type === 'hammer_throw') && !p.returning && p.life < 0.55) {
+          p.returning = true;
+          p.vx = -p.vx;
+        }
+
+        // Beam Clash check between opposing projectiles
+        for (let j = i - 1; j >= 0; j--) {
+          const q = projectiles[j];
+          if (q.owner !== p.owner && Math.abs(p.x - q.x) < 55 && Math.abs(p.y - q.y) < 60 && p.vx !== 0 && q.vx !== 0) {
+            projectiles.splice(i, 1);
+            projectiles.splice(j, 1);
+            startBeamClash(f1, f2);
+            return;
+          }
+        }
+
+        const opp = p.owner === f1 ? f2 : f1;
+        if (!p.hit && Math.abs(p.x - opp.x) < 58 && Math.abs(p.y - (opp.y - 95)) < 115) {
+          p.hit = true;
+          opp.receiveHit(p.owner, p.dmg, 240, p.type === 'ultimate' ? -210 : -110, 10, p.type === 'ultimate');
+          if (p.type !== 'shield' && p.type !== 'hammer_throw') p.life = 0;
+        }
+
+        if (p.life <= 0 || Math.abs(p.x) > 760) projectiles.splice(i, 1);
+      }
+    }
+
+    // =========================================================================
+    // 9. RENDERING: ARENAS, WEATHER, UNIQUE VFX, PROLOGUE MOVIE & MAIN LOOP
+    // =========================================================================
+    function drawArena(floorY, time) {
+      const ar = ARENAS[selectedArenaIdx] || ARENAS[0];
+      const bg = ctx.createLinearGradient(0, 0, 0, floorY);
+      bg.addColorStop(0, ar.skyTop);
+      bg.addColorStop(1, ar.skyBot);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Swirling Multiverse Rift in Sky
+      ctx.save();
+      const rx = W * 0.5 - camX * 0.15, ry = floorY * 0.36;
+      const rg = ctx.createRadialGradient(rx, ry, 10, rx, ry, 230);
+      rg.addColorStop(0, ar.rift + '66');
+      rg.addColorStop(0.55, ar.rift + '22');
+      rg.addColorStop(1, 'transparent');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(rx, ry, 230, 0, Math.PI * 2); ctx.fill();
+
+      // Parallax Citadel Pillars
+      ctx.fillStyle = ar.pillar;
+      for (let i = -3; i <= 3; i++) {
+        const px = W * 0.5 + i * 210 - camX * 0.35;
+        const ph = 180 + Math.abs(i % 2) * 90;
+        ctx.fillRect(px - 26, floorY - ph, 52, ph);
+      }
+      ctx.restore();
+
+      // Wet Obsidian Floor
+      const fg = ctx.createLinearGradient(0, floorY, 0, H);
+      fg.addColorStop(0, ar.floor);
+      fg.addColorStop(1, '#020408');
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, floorY, W, H - floorY);
+
+      ctx.strokeStyle = ar.rift + '88';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, floorY); ctx.lineTo(W, floorY); ctx.stroke();
+
+      // Dynamic Weather Particles
+      const wCol = weatherMode === 'crimson' ? '#ff0033' : (weatherMode === 'lightning' ? '#7dd3fc' : (weatherMode === 'fire' ? '#fb923c' : ar.rift));
+      ctx.fillStyle = wCol;
+      const pCount = saveData.quality === 'low' ? 14 : 32;
+      for (let i = 0; i < pCount; i++) {
+        const px = ((i * 197 + time * 42) % (W + 60)) - 30;
+        const py = ((i * 113 + time * (weatherMode === 'fire' ? -55 : 35)) % floorY + floorY) % floorY;
+        ctx.globalAlpha = 0.25 + (i % 4) * 0.15;
+        ctx.beginPath(); ctx.arc(px, py, 1.5 + (i % 3), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawProjectiles(floorY, time) {
+      for (const p of projectiles) {
+        ctx.save();
+        const py = floorY + p.y;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 18;
+
+        if (p.type === 'shield') {
+          ctx.translate(p.x, py); ctx.rotate(time * 18);
+          ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#1d4ed8'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+        } else if (p.type === 'hammer_throw') {
+          ctx.translate(p.x, py); ctx.rotate(time * 20);
+          ctx.fillStyle = '#78350f'; ctx.fillRect(-3, -18, 6, 36);
+          ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-16, -12, 32, 16);
+        } else if (p.type === 'thunder') {
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(p.x, floorY - 520);
+          ctx.lineTo(p.x - 18, floorY - 340);
+          ctx.lineTo(p.x + 22, floorY - 190);
+          ctx.lineTo(p.x, floorY);
+          ctx.stroke();
+        } else if (p.type === 'void_tendrils') {
+          ctx.strokeStyle = '#050508'; ctx.lineWidth = 9; ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 12;
+          for (let k = -2; k <= 2; k++) {
+            ctx.beginPath();
+            ctx.moveTo(p.x + k * 20, floorY);
+            ctx.quadraticCurveTo(p.x + k * 26 + Math.sin(time * 15 + k) * 20, floorY - 95, p.x + k * 14, floorY - 190);
+            ctx.stroke();
+          }
+        } else if (p.type === 'force_bubble') {
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+          ctx.fillStyle = 'rgba(56,189,248,0.22)';
+          const r = 34 + (0.62 - p.life) * 70;
+          ctx.beginPath(); ctx.arc(p.x, py, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (p.type === 'flame_pillar') {
+          const g = ctx.createLinearGradient(p.x, floorY, p.x, floorY - 210);
+          g.addColorStop(0, '#facc15'); g.addColorStop(0.5, '#ea580c'); g.addColorStop(1, 'transparent');
+          ctx.fillStyle = g;
+          ctx.fillRect(p.x - 32, floorY - 210, 64, 210);
+        } else if (p.type === 'rock_quake') {
+          ctx.fillStyle = '#7c3f1d'; ctx.strokeStyle = '#2d1206'; ctx.lineWidth = 2;
+          for (let k = -1; k <= 1; k++) {
+            ctx.beginPath();
+            ctx.moveTo(p.x + k * 24 - 14, floorY);
+            ctx.lineTo(p.x + k * 24, floorY - 62);
+            ctx.lineTo(p.x + k * 24 + 14, floorY);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+          }
+        } else if (p.type === 'gamma_clap') {
+          ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.arc(p.x, py, 48, -0.9, 0.9); ctx.stroke();
+        } else if (p.type === 'web_shot') {
+          ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(p.x, py, 18, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(p.x - 18, py); ctx.lineTo(p.x + 18, py); ctx.moveTo(p.x, py - 18); ctx.lineTo(p.x, py + 18); ctx.stroke();
+        } else if (p.type === 'eldritch_chakram') {
+          ctx.translate(p.x, py); ctx.rotate(time * 16);
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeRect(-14, -14, 28, 28);
+        } else if (p.type === 'ten_rings') {
+          ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.ellipse(p.x, py, 16, 8, time * 12, 0, Math.PI * 2); ctx.stroke();
+        } else if (p.type === 'steel_shards' || p.type === 'loki_daggers') {
+          ctx.fillStyle = p.type === 'steel_shards' ? '#cbd5e1' : '#14b8a6';
+          const dir = p.vx >= 0 ? 1 : -1;
+          ctx.beginPath();
+          ctx.moveTo(p.x + dir * 24, py); ctx.lineTo(p.x - dir * 16, py - 6); ctx.lineTo(p.x - dir * 16, py + 6);
+          ctx.closePath(); ctx.fill();
+        } else if (p.type === 'timeline_tendril') {
+          ctx.strokeStyle = '#34d399'; ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(p.x - 40, py);
+          ctx.quadraticCurveTo(p.x, py + Math.sin(time * 22) * 24, p.x + 40, py);
+          ctx.stroke();
+        } else if (p.type === 'reality_rift') {
+          ctx.strokeStyle = '#e879f9'; ctx.fillStyle = '#ffffff'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.ellipse(p.x, py, 18, 56, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (p.type === 'ultimate' || p.type === 'unibeam') {
+          const beamLen = p.type === 'ultimate' ? 240 : 150;
+          const dir = p.vx >= 0 ? 1 : -1;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(dir > 0 ? p.x - beamLen : p.x, py - 20, beamLen, 40);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(dir > 0 ? p.x - beamLen : p.x, py - 8, beamLen, 16);
+        } else {
+          // Chaos Orbs, Doom Emerald Bolt, Solar Flare
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, py, 18, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(p.x, py, 8, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawCutsceneShot(t) {
+      const floorY = H * 0.72;
+      if (cutsceneStep === 0) {
+        // Shot 1: Peaceful Twilight Sky & Victor's Silhouetted Home
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#0f172a'); g.addColorStop(0.6, '#b45309'); g.addColorStop(1, '#1c1917');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath(); ctx.arc(W * 0.5 + t * 8, floorY - 90, 58, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#09090b'; ctx.fillRect(0, floorY, W, H - floorY);
+        // Peaceful Victor & family silhouettes
+        for (let k = -1; k <= 1; k++) {
+          const sx = W * 0.45 + k * 34 + t * 5;
+          const sh = k === 0 ? 70 : (k === -1 ? 62 : 44);
+          ctx.beginPath(); ctx.arc(sx, floorY - sh - 10, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(sx - 9, floorY - sh, 18, sh);
+        }
+      } else if (cutsceneStep === 1) {
+        // Shot 2: Multiverse Rift Tears Sky Open + Cap Lands
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#020617'); g.addColorStop(0.65, '#1e3a8a'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 6; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 24;
+        ctx.beginPath(); ctx.ellipse(W * 0.5, H * 0.34, 24 + Math.min(90, t * 40), 130, 0.15, 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#09090b'; ctx.fillRect(0, floorY, W, H - floorY);
+        const capY = Math.min(floorY, H * 0.25 + t * 280);
+        const tmpCap = new ShadowFighter(ROSTER[1], 2, 0, 0, -1, false);
+        ctx.save(); ctx.translate(W * 0.55, capY); tmpCap.draw(ctx, 0, false); ctx.restore();
+      } else if (cutsceneStep === 2) {
+        // Shot 3: Blinding Fire Shockwave & Victor Kneeling in Ashes
+        const g = ctx.createRadialGradient(W * 0.5, floorY - 40, 20, W * 0.5, floorY - 40, W * 0.7);
+        g.addColorStop(0, '#facc15'); g.addColorStop(0.35, '#dc2626'); g.addColorStop(1, '#140404');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#09090b'; ctx.fillRect(0, floorY, W, H - floorY);
+        // Rising embers
+        ctx.fillStyle = '#fde047';
+        for (let i = 0; i < 36; i++) {
+          const ex = (i * 97 + t * 35) % W;
+          const ey = H - ((i * 71 + t * 140) % H);
+          ctx.fillRect(ex, ey, 3, 3);
+        }
+      } else {
+        // Shot 4: Forging Doom's Steel Mask in Emerald Flame
+        const g = ctx.createRadialGradient(W * 0.5, H * 0.48, 15, W * 0.5, H * 0.48, W * 0.55);
+        g.addColorStop(0, '#10b981'); g.addColorStop(0.45, '#064e3b'); g.addColorStop(1, '#02060a');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#040907'; ctx.fillRect(0, floorY, W, H - floorY);
+        const tmpDoom = new ShadowFighter(ROSTER[0], 1, 0, 0, 1, false);
+        tmpDoom.animTime = t;
+        ctx.save(); ctx.translate(W * 0.5, floorY); ctx.scale(1.25, 1.25); tmpDoom.draw(ctx, 0, false); ctx.restore();
+      }
+    }
+
+    // --- MAIN ANIMATION LOOP ---
+    let lastTs = performance.now();
+    function mainLoop(ts) {
+      const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      const timeSec = ts / 1000;
+      const floorY = H * 0.80;
+
+      if (appState === 'intro') {
+        introTimer += rawDt;
+        const pct = Math.min(100, Math.round((introTimer / INTRO_DURATION) * 100));
+        document.getElementById('introBar').style.width = `${pct}%`;
+        document.getElementById('introPct').textContent = `${pct}%`;
+        if (pct > 45) document.getElementById('introLoadTxt').textContent = 'SUMMONING 17 MULTIVERSE LEGENDS...';
+        if (pct > 80) document.getElementById('introLoadTxt').textContent = 'IGNITING SHADOW FIGHT 2.5D ENGINE...';
+
+        drawArena(floorY, timeSec);
+        if (!menuFighter) menuFighter = new ShadowFighter(ROSTER[0], 1, 0, 0, 1, false);
+        menuFighter.animTime = timeSec;
+        ctx.save();
+        ctx.translate(W * 0.5, floorY);
+        ctx.scale(1.15, 1.15);
+        menuFighter.draw(ctx, 0, true);
+        menuFighter.draw(ctx, 0, false);
+        ctx.restore();
+
+        if (introTimer >= INTRO_DURATION) skipIntro();
+      } else if (appState === 'menu' || appState === 'story') {
+        drawArena(floorY, timeSec);
+        if (menuFighter) {
+          menuFighter.animTime = timeSec;
+          const tp = menuFighter.getTargetPose();
+          for (const k in menuFighter.curPose) menuFighter.curPose[k] += (tp[k] - menuFighter.curPose[k]) * Math.min(1, rawDt * 10);
+          ctx.save();
+          ctx.translate(W * 0.74, floorY);
+          ctx.scale(1.22, 1.22);
+          menuFighter.x = 0; menuFighter.y = 0; menuFighter.facing = -1;
+          menuFighter.draw(ctx, 0, true);
+          menuFighter.draw(ctx, 0, false);
+          ctx.restore();
+        }
+      } else if (appState === 'cutscene') {
+        cutsceneElapsed += rawDt;
+        cutsceneShotTime += rawDt;
+        drawCutsceneShot(cutsceneShotTime);
+      } else if (appState === 'select') {
+        drawArena(floorY, timeSec);
+        renderSelectPreviewCanvases(rawDt);
+      } else if (appState === 'fighting' || appState === 'gameover') {
+        let dt = isPaused ? 0 : rawDt;
+        if (hitStop > 0) { hitStop -= rawDt; dt = 0; }
+        else if (slowMo > 0) { slowMo -= rawDt; dt *= 0.28; }
+
+        if (appState === 'fighting' && !isPaused) {
+          if (beamClash.active) {
+            updateBeamClash(dt);
+          } else {
+            if (roundState === 'intro') {
+              roundStateTimer -= dt;
+              if (roundStateTimer <= 0) {
+                roundState = 'active';
+                document.getElementById('rivalDialogueBox').classList.add('hidden');
+                showBanner('FIGHT!', '', 700);
+                sfx.announcer();
+              }
+            } else if (roundState === 'active') {
+              if (currentMode !== 'practice') {
+                roundTimer = Math.max(0, roundTimer - dt);
+                if (roundTimer <= 0) {
+                  const [f1, f2] = activeFighters;
+                  triggerKO(f1.hp >= f2.hp ? f1 : f2, f1.hp >= f2.hp ? f2 : f1);
+                }
+              }
+            } else if (roundState === 'ko') {
+              roundStateTimer -= rawDt;
+              if (roundStateTimer <= 0) {
+                if (p1Wins >= 2 || p2Wins >= 2) endMatch(p1Wins >= 2);
+                else { roundNum++; startRound(); }
+              }
+            }
+
+            const [f1, f2] = activeFighters;
+            const i1 = readP1Input(f1);
+            const i2 = f2.isCPU ? computeAI(f2, f1, dt) : readP2Input(f2);
+            f1.update(dt, f2, i1);
+            f2.update(dt, f1, i2);
+
+            // Prevent Fighters Overlapping
+            const sep = f2.x - f1.x;
+            if (Math.abs(sep) < 58 && Math.abs(f1.y - f2.y) < 95) {
+              const push = (58 - Math.abs(sep)) * 0.5 * (sep >= 0 ? 1 : -1);
+              f1.x -= push; f2.x += push;
+            }
+            updateProjectiles(dt);
+          }
+          updateHud();
+        }
+
+        // Dynamic Camera Framing
+        const [f1, f2] = activeFighters;
+        if (f1 && f2) {
+          const midX = (f1.x + f2.x) * 0.5;
+          const spread = Math.abs(f1.x - f2.x);
+          const targetZoom = cinematicZoom > 0 ? 1.24 : Math.max(0.74, Math.min(1.08, (W * 0.72) / Math.max(460, spread + 280)));
+          const targetX = cinematicZoom > 0 && cinematicFocus ? cinematicFocus.x : midX;
+          if (cinematicZoom > 0) cinematicZoom -= rawDt;
+          camX += (targetX - camX) * Math.min(1, rawDt * 7);
+          camZoom += (targetZoom - camZoom) * Math.min(1, rawDt * 6);
+        }
+
+        const sx = camShake > 0 ? (Math.random() - 0.5) * camShake * 1.8 : 0;
+        const sy = camShake > 0 ? (Math.random() - 0.5) * camShake * 1.8 : 0;
+        camShake = Math.max(0, camShake - rawDt * 38);
+
+        drawArena(floorY, timeSec);
+
+        ctx.save();
+        ctx.translate(W * 0.5 + sx, floorY + sy);
+        ctx.scale(camZoom, camZoom);
+        ctx.translate(-camX, -floorY);
+
+        // Stage Cracks
+        for (let i = floorCracks.length - 1; i >= 0; i--) {
+          const cr = floorCracks[i];
+          cr.life -= rawDt;
+          ctx.strokeStyle = `rgba(251,191,36,${Math.min(0.7, cr.life * 0.25)})`;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(cr.x - 36, floorY + 2); ctx.lineTo(cr.x, floorY + 12); ctx.lineTo(cr.x + 38, floorY + 3);
+          ctx.stroke();
+          if (cr.life <= 0) floorCracks.splice(i, 1);
+        }
+
+        // Reflections & Fighters
+        for (const f of activeFighters) f.draw(ctx, floorY, true);
+        for (const f of activeFighters) f.draw(ctx, floorY, false);
+
+        // Unique Signature Projectiles & VFX
+        drawProjectiles(floorY, timeSec);
+
+        // Sparks
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const sp = sparks[i];
+          sp.life -= rawDt;
+          sp.x += sp.vx * rawDt; sp.y += sp.vy * rawDt; sp.vy += 680 * rawDt;
+          ctx.fillStyle = sp.color;
+          ctx.globalAlpha = Math.max(0, sp.life * 2.5);
+          ctx.beginPath(); ctx.arc(sp.x, floorY + sp.y, sp.r, 0, Math.PI * 2); ctx.fill();
+          if (sp.life <= 0) sparks.splice(i, 1);
+        }
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+
+      for (const k in justPressed) justPressed[k] = false;
+      requestAnimationFrame(mainLoop);
+    }
+
+    // Boot Application safely on window load
+    window.onload = function () {
+      resizeCanvas();
+      buildAllPortraits();
+      initMobileControls();
+      updateMenuBadges();
+      updateSoundLabels();
+      setQuality(saveData.quality, true);
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+</body>
+</html>
